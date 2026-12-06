@@ -2354,7 +2354,7 @@
         <div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <h4 style="font-size: 0.85rem; font-weight: 700; color: #4a5568; margin: 0;">10개년 연도별 연금 수령 추정 (현재 연도부터 10년)</h4>
-            <span style="font-size: 0.75rem; color: #718096;">각 연도별 월 예상금액 &amp; 연금액</span>
+            <span id="pensionTableSubtitle" style="font-size: 0.75rem; color: #718096;">각 연도별 월 예상금액 &amp; 연금액</span>
           </div>
           
           <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
@@ -9951,14 +9951,23 @@
         </div>
       </div>
 
-      <div>
-        <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">월 예상 수령금액 (원)</label>
-        <div style="position:relative;">
-          <input type="text" id="inpPensionNpsMonthly" oninput="formatNumberInput(this)" style="width:100%; padding:8px 30px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 1,500,000" />
-          <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:#718096;">원</span>
+      <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:12px;">
+        <div>
+          <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">월 예상 수령금액 (현재기준, 원)</label>
+          <div style="position:relative;">
+            <input type="text" id="inpPensionNpsMonthly" oninput="formatNumberInput(this)" style="width:100%; padding:8px 30px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 1,500,000" />
+            <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:#718096;">원</span>
+          </div>
         </div>
-        <div style="font-size:0.7rem; color:#a0aec0; margin-top:4px;">* '내 곁에 국민연금' 앱 등에서 조회한 본인의 예상 연금액을 입력하세요.</div>
+        <div>
+          <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">예상 연물가상승률 (%)</label>
+          <div style="position:relative;">
+            <input type="number" id="inpPensionNpsInflation" step="0.1" min="0" max="20" style="width:100%; padding:8px 28px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 2.5" />
+            <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:#718096;">%</span>
+          </div>
+        </div>
       </div>
+      <div style="font-size:0.7rem; color:#a0aec0; margin-top:6px;">* '내 곁에 국민연금' 앱 등에서 조회한 예상 연금액에 매년 물가상승률을 복리 반영하여 계산합니다.</div>
     </div>
 
     <!-- 연금계좌 설정 -->
@@ -10554,6 +10563,7 @@
           npsStartYear: Number(parsed.npsStartYear) || (curYear + 6),
           npsStartMonth: Number(parsed.npsStartMonth) || 1,
           npsMonthlyAmt: Number(parsed.npsMonthlyAmt) || 0,
+          npsInflationRate: Math.max(0, Number(parsed.npsInflationRate) || 0),
           accTargetMonthlyAmt: Number(parsed.accTargetMonthlyAmt) || 0
         };
       } catch (e) {}
@@ -10562,8 +10572,23 @@
       npsStartYear: curYear + 6,
       npsStartMonth: 1,
       npsMonthlyAmt: 0,
+      npsInflationRate: 0,
       accTargetMonthlyAmt: 0
     };
+  }
+
+  function calcNpsForYear(cfg, yr, curYear) {
+    if (!cfg.npsMonthlyAmt || yr < cfg.npsStartYear) {
+      return { mo: 0, ann: 0 };
+    }
+    var yearsElapsed = Math.max(0, yr - curYear);
+    var rate = (Number(cfg.npsInflationRate) || 0) / 100;
+    var factor = Math.pow(1 + rate, yearsElapsed);
+    var mo = Math.round(cfg.npsMonthlyAmt * factor);
+    var months = (yr === cfg.npsStartYear)
+      ? Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1))
+      : 12;
+    return { mo: mo, ann: mo * months };
   }
 
   function openPensionModal() {
@@ -10572,6 +10597,8 @@
     document.getElementById('inpPensionNpsYear').value = cfg.npsStartYear;
     document.getElementById('inpPensionNpsMonth').value = String(cfg.npsStartMonth);
     document.getElementById('inpPensionNpsMonthly').value = cfg.npsMonthlyAmt ? cfg.npsMonthlyAmt.toLocaleString() : '';
+    var infEl = document.getElementById('inpPensionNpsInflation');
+    if (infEl) infEl.value = cfg.npsInflationRate ? String(cfg.npsInflationRate) : '';
     document.getElementById('inpPensionAccTargetMonthly').value = cfg.accTargetMonthlyAmt ? cfg.accTargetMonthlyAmt.toLocaleString() : '';
 
     var statusEl = document.getElementById('pensionModalCurrentStatusText');
@@ -10597,12 +10624,15 @@
     var npsStartYear = parseInt(document.getElementById('inpPensionNpsYear').value, 10) || (curYear + 6);
     var npsStartMonth = parseInt(document.getElementById('inpPensionNpsMonth').value, 10) || 1;
     var npsMonthlyAmt = unformatNumber(document.getElementById('inpPensionNpsMonthly').value);
+    var infEl = document.getElementById('inpPensionNpsInflation');
+    var npsInflationRate = infEl ? Math.max(0, Math.min(20, parseFloat(infEl.value) || 0)) : 0;
     var accTargetMonthlyAmt = unformatNumber(document.getElementById('inpPensionAccTargetMonthly').value);
 
     var data = {
       npsStartYear: npsStartYear,
       npsStartMonth: npsStartMonth,
       npsMonthlyAmt: npsMonthlyAmt,
+      npsInflationRate: npsInflationRate,
       accTargetMonthlyAmt: accTargetMonthlyAmt
     };
     localStorage.setItem('fimaPensionConfig_' + ownerKey, JSON.stringify(data));
@@ -10706,6 +10736,17 @@
     var actualAnnualDiv = divData ? (divData.annualDiv || 0) : 0;
     var actualMonthlyDiv = divData ? (divData.monthlyDiv || 0) : 0;
 
+    var npsByYear = years.map(function(yr) {
+      return calcNpsForYear(cfg, yr, curYear);
+    });
+
+    var subTitleEl = document.getElementById('pensionTableSubtitle');
+    if (subTitleEl) {
+      subTitleEl.textContent = cfg.npsInflationRate > 0
+        ? '각 연도별 월 예상금액 & 연금액 (국민연금 물가상승률 연 ' + cfg.npsInflationRate + '% 반영)'
+        : '각 연도별 월 예상금액 & 연금액';
+    }
+
     // ── 테이블 헤더 구성 ──
     var headHtml = '<th style="padding:10px 14px; text-align:left; position:sticky; left:0; background:#f7fafc; z-index:2; border-right:2px solid #edf2f7; width:100px; white-space:nowrap;">항목</th>' +
                    '<th style="padding:10px 14px; text-align:left; position:sticky; left:100px; background:#f7fafc; z-index:2; border-right:2px solid #edf2f7; width:90px; white-space:nowrap;">구분</th>';
@@ -10730,17 +10771,8 @@
       '</td>' +
       '<td style="padding:10px 14px; color:#4a5568; font-weight:600; position:sticky; left:100px; background:#fff; z-index:1; border-right:2px solid #edf2f7; white-space:nowrap;">수령액</td>';
     
-    years.forEach(function(yr) {
-      var mo = 0, ann = 0;
-      if (yr === cfg.npsStartYear) {
-        var months = Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1));
-        mo = cfg.npsMonthlyAmt;
-        ann = cfg.npsMonthlyAmt * months;
-      } else if (yr > cfg.npsStartYear) {
-        mo = cfg.npsMonthlyAmt;
-        ann = cfg.npsMonthlyAmt * 12;
-      }
-      bodyHtml += '<td style="padding:10px 8px; text-align:right;">' + makePensionCell(mo, ann) + '</td>';
+    npsByYear.forEach(function(nps) {
+      bodyHtml += '<td style="padding:10px 8px; text-align:right;">' + makePensionCell(nps.mo, nps.ann) + '</td>';
     });
     bodyHtml += '</tr>';
 
@@ -10778,18 +10810,9 @@
         '목표 합계' +
       '</td>';
     
-    years.forEach(function(yr) {
-      var npsMo = 0, npsAnn = 0;
-      if (yr === cfg.npsStartYear) {
-        var months = Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1));
-        npsMo = cfg.npsMonthlyAmt;
-        npsAnn = cfg.npsMonthlyAmt * months;
-      } else if (yr > cfg.npsStartYear) {
-        npsMo = cfg.npsMonthlyAmt;
-        npsAnn = cfg.npsMonthlyAmt * 12;
-      }
-      var targetTotMo = npsMo + (cfg.accTargetMonthlyAmt || 0);
-      var targetTotAnn = npsAnn + ((cfg.accTargetMonthlyAmt || 0) * 12);
+    npsByYear.forEach(function(nps) {
+      var targetTotMo = nps.mo + (cfg.accTargetMonthlyAmt || 0);
+      var targetTotAnn = nps.ann + ((cfg.accTargetMonthlyAmt || 0) * 12);
       bodyHtml += '<td style="padding:11px 8px; text-align:right;">' + makePensionCell(targetTotMo, targetTotAnn) + '</td>';
     });
     bodyHtml += '</tr>';
@@ -10801,18 +10824,9 @@
       '</td>';
     
     var yearTotals = [];
-    years.forEach(function(yr) {
-      var npsMo = 0, npsAnn = 0;
-      if (yr === cfg.npsStartYear) {
-        var months = Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1));
-        npsMo = cfg.npsMonthlyAmt;
-        npsAnn = cfg.npsMonthlyAmt * months;
-      } else if (yr > cfg.npsStartYear) {
-        npsMo = cfg.npsMonthlyAmt;
-        npsAnn = cfg.npsMonthlyAmt * 12;
-      }
-      var totMo = npsMo + actualMonthlyDiv;
-      var totAnn = npsAnn + actualAnnualDiv;
+    npsByYear.forEach(function(nps) {
+      var totMo = nps.mo + actualMonthlyDiv;
+      var totAnn = nps.ann + actualAnnualDiv;
       yearTotals.push({ mo: totMo, ann: totAnn });
       bodyHtml += '<td style="padding:11px 8px; text-align:right;">' + makePensionCell(totMo, totAnn) + '</td>';
     });
@@ -10824,9 +10838,24 @@
     var npsDateEl = document.getElementById('pensionSummaryNpsDate');
     var npsMoEl = document.getElementById('pensionSummaryNpsMonthly');
     var npsAnnEl = document.getElementById('pensionSummaryNpsAnnual');
-    if (npsDateEl) npsDateEl.textContent = cfg.npsStartYear + '년 ' + cfg.npsStartMonth + '월부터';
-    if (npsMoEl) npsMoEl.textContent = cfg.npsMonthlyAmt ? cfg.npsMonthlyAmt.toLocaleString() + '원' : '0원';
-    if (npsAnnEl) npsAnnEl.textContent = cfg.npsMonthlyAmt ? (cfg.npsMonthlyAmt * 12).toLocaleString() + '원' : '0원';
+    var startRefYear = Math.max(curYear, cfg.npsStartYear);
+    var startNps = calcNpsForYear(cfg, startRefYear, curYear);
+    if (npsDateEl) {
+      npsDateEl.textContent = cfg.npsStartYear + '년 ' + cfg.npsStartMonth + '월부터' +
+        (cfg.npsInflationRate > 0 ? ' · 물가 +' + cfg.npsInflationRate + '%/년' : '');
+    }
+    if (npsMoEl) {
+      npsMoEl.textContent = cfg.npsMonthlyAmt ? startNps.mo.toLocaleString() + '원' : '0원';
+    }
+    if (npsAnnEl) {
+      if (!cfg.npsMonthlyAmt) {
+        npsAnnEl.textContent = '0원';
+      } else if (cfg.npsInflationRate > 0 && startNps.mo !== cfg.npsMonthlyAmt) {
+        npsAnnEl.textContent = (startNps.mo * 12).toLocaleString() + '원 (현재기준 월 ' + cfg.npsMonthlyAmt.toLocaleString() + '원)';
+      } else {
+        npsAnnEl.textContent = (startNps.mo * 12).toLocaleString() + '원';
+      }
+    }
 
     var accActualEl = document.getElementById('pensionSummaryAccActual');
     var accTargetEl = document.getElementById('pensionSummaryAccTarget');
