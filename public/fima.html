@@ -9953,7 +9953,7 @@
 
       <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:12px;">
         <div>
-          <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">월 예상 수령금액 (현재기준, 원)</label>
+          <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">월 예상 수령금액 (원)</label>
           <div style="position:relative;">
             <input type="text" id="inpPensionNpsMonthly" oninput="formatNumberInput(this)" style="width:100%; padding:8px 30px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 1,500,000" />
             <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:#718096;">원</span>
@@ -9962,12 +9962,12 @@
         <div>
           <label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">예상 연물가상승률 (%)</label>
           <div style="position:relative;">
-            <input type="number" id="inpPensionNpsInflation" step="0.1" min="0" max="20" style="width:100%; padding:8px 28px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 2.5" />
+            <input type="number" id="inpPensionNpsInflation" step="0.1" min="0" max="20" style="width:100%; padding:8px 28px 8px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:0.85rem; font-family:monospace;" placeholder="예: 3.0" />
             <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:#718096;">%</span>
           </div>
         </div>
       </div>
-      <div style="font-size:0.7rem; color:#a0aec0; margin-top:6px;">* '내 곁에 국민연금' 앱 등에서 조회한 예상 연금액에 매년 물가상승률을 복리 반영하여 계산합니다.</div>
+      <div style="font-size:0.7rem; color:#a0aec0; margin-top:6px;">* 수령 개시 연도는 입력한 월 수령액부터 시작하며, 이후 해가 바뀔 때마다 연물가상승률을 복리 반영해 계산합니다.</div>
     </div>
 
     <!-- 연금계좌 설정 -->
@@ -10581,14 +10581,22 @@
     if (!cfg.npsMonthlyAmt || yr < cfg.npsStartYear) {
       return { mo: 0, ann: 0 };
     }
-    var yearsElapsed = Math.max(0, yr - curYear);
+    // 수령 개시 연도(또는 이미 수령 중이면 현재 연도)를 기준(0년차)으로 해가 바뀔 때마다 연물가상승률 복리 반영
+    var baseYear = Math.max(curYear, cfg.npsStartYear);
+    var yearsElapsed = Math.max(0, yr - baseYear);
     var rate = (Number(cfg.npsInflationRate) || 0) / 100;
     var factor = Math.pow(1 + rate, yearsElapsed);
-    var mo = Math.round(cfg.npsMonthlyAmt * factor);
-    var months = (yr === cfg.npsStartYear)
-      ? Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1))
-      : 12;
-    return { mo: mo, ann: mo * months };
+
+    if (yr === cfg.npsStartYear) {
+      var months = Math.max(1, Math.min(12, 12 - cfg.npsStartMonth + 1));
+      var startMo = Math.round(cfg.npsMonthlyAmt * factor);
+      return { mo: startMo, ann: startMo * months };
+    }
+
+    var baseAnnual = cfg.npsMonthlyAmt * 12;
+    var ann = Math.round(baseAnnual * factor);
+    var mo = Math.round(ann / 12);
+    return { mo: mo, ann: ann };
   }
 
   function openPensionModal() {
@@ -10848,13 +10856,7 @@
       npsMoEl.textContent = cfg.npsMonthlyAmt ? startNps.mo.toLocaleString() + '원' : '0원';
     }
     if (npsAnnEl) {
-      if (!cfg.npsMonthlyAmt) {
-        npsAnnEl.textContent = '0원';
-      } else if (cfg.npsInflationRate > 0 && startNps.mo !== cfg.npsMonthlyAmt) {
-        npsAnnEl.textContent = (startNps.mo * 12).toLocaleString() + '원 (현재기준 월 ' + cfg.npsMonthlyAmt.toLocaleString() + '원)';
-      } else {
-        npsAnnEl.textContent = (startNps.mo * 12).toLocaleString() + '원';
-      }
+      npsAnnEl.textContent = cfg.npsMonthlyAmt ? (startNps.mo * 12).toLocaleString() + '원' : '0원';
     }
 
     var accActualEl = document.getElementById('pensionSummaryAccActual');
