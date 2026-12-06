@@ -2701,7 +2701,7 @@
 
               <!-- 슬라이더 -->
               <div style="margin-bottom: 4px;">
-                <input type="range" id="simSlider" min="-50" max="50" step="0.5" value="-11.6" oninput="onSimSliderInput(this.value)" style="width: 100%; height: 6px; accent-color: #6366f1; cursor: pointer; background: #e2e8f0; border-radius: 3px; outline: none;">
+                <input type="range" id="simSlider" min="-50" max="50" step="0.1" value="-11.6" oninput="onSimSliderInput(this.value)" onchange="onSimSliderInput(this.value)" style="width: 100%; height: 6px; accent-color: #6366f1; cursor: pointer; background: #e2e8f0; border-radius: 3px; outline: none;">
                 <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: #94a3b8; margin-top: 3px;">
                   <span>-50원 (원화 강세)</span>
                   <span>0원</span>
@@ -11716,6 +11716,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   var _usdKrwData = null;
   var _usdExposureConfig = null;
   var _simDelta = -11.6;
+  var _activeSimPreset = 'prevDay';
 
   // 기본 종목 및 계좌 폴백 데이터 (스크린샷과 일치)
   var _defaultExposedAssets = [
@@ -11816,17 +11817,24 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var sec = document.getElementById('usdKrwSection');
     if (!sec) return;
 
-    // 초기 1M 렌더링
-    renderUsdKrwCard(_fallbackFxData, '1M');
+    var period = _currentFxPeriod || '1M';
+    var initial = (_usdKrwPeriodCache[period] && _usdKrwPeriodCache[period].data && _usdKrwPeriodCache[period].data.length > 0)
+      ? _usdKrwPeriodCache[period]
+      : _fallbackFxData;
+    _usdKrwData = initial;
+
+    // 초기 렌더링
+    renderUsdKrwCard(initial, period);
     renderUsdExposureCard();
 
     // 최신 데이터 가져오기
-    selectFxPeriod('1M');
+    selectFxPeriod(period);
   }
 
   function renderUsdKrwCard(json, period) {
     if (!period) period = _currentFxPeriod || '1M';
     if (!json || !json.data || json.data.length === 0) return;
+    _usdKrwData = json;
 
     var data = json.data;
     var cur = Math.round(json.currentPrice || data[data.length - 1].close);
@@ -11842,6 +11850,12 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     if (btnSimPrevDay) {
       var prevSign = chg > 0 ? '+' : '';
       btnSimPrevDay.textContent = '전일대비 (' + prevSign + chg.toFixed(1) + '원)';
+    }
+
+    // 현재 선택된 프리셋이 있으면 최신 환율/전일대비 기준으로 시뮬레이터 델타와 슬라이더 동기화
+    if (typeof syncFxSimWithActivePreset === 'function') {
+      syncFxSimWithActivePreset();
+      if (typeof recalcFxSimulator === 'function') recalcFxSimulator();
     }
 
     var badgeEl = document.getElementById('fxDayChangeBadge');
@@ -12267,11 +12281,44 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   }
 
   // ---- 시뮬레이터 인터랙션 ----
-  var _simDelta = -11.6;
+  function getFxSimMetrics() {
+    var data = (_usdKrwData && _usdKrwData.data) ? _usdKrwData.data : [];
+    var cur = (_usdKrwData && _usdKrwData.currentPrice)
+      ? Math.round(_usdKrwData.currentPrice)
+      : (data.length ? Math.round(data[data.length - 1].close) : 1330);
+    var chg = (_usdKrwData && _usdKrwData.change != null)
+      ? Number(_usdKrwData.change)
+      : ((_usdKrwData && _usdKrwData.previousClose != null) ? (cur - Number(_usdKrwData.previousClose)) : -11.6);
+    return { cur: cur, chg: chg };
+  }
+
+  function syncFxSimWithActivePreset() {
+    if (!_activeSimPreset) return;
+    var m = getFxSimMetrics();
+    var preset = _activeSimPreset;
+    if (preset === 'prevDay') {
+      _simDelta = m.chg;
+    } else if (preset === 'current' || preset === 'zero') {
+      _simDelta = 0;
+    } else if (preset === 'minus20') {
+      _simDelta = -20;
+    } else if (preset === 'plus20') {
+      _simDelta = 20;
+    } else if (preset === '1300' || preset === 'target1300') {
+      _simDelta = 1300 - m.cur;
+    } else if (preset === '1400' || preset === 'target1400') {
+      _simDelta = 1400 - m.cur;
+    }
+
+    var slider = document.getElementById('simSlider') || document.getElementById('fxDeltaSlider');
+    if (slider) {
+      slider.value = Math.min(50, Math.max(-50, Number(_simDelta.toFixed(1))));
+    }
+  }
 
   function applySimPreset(preset) {
-    var cur = (_usdKrwData && _usdKrwData.currentPrice) ? Math.round(_usdKrwData.currentPrice) : 1330;
-    
+    _activeSimPreset = preset;
+
     // 버튼 active 상태 갱신
     var btnMap = {
       'prevDay': 'btnSimPrevDay',
@@ -12290,42 +12337,37 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (activeBtn) activeBtn.classList.add('active');
     }
 
-    if (preset === 'prevDay') {
-      var chg = (_usdKrwData && _usdKrwData.change != null) ? _usdKrwData.change : -11.6;
-      _simDelta = chg;
-    } else if (preset === 'current' || preset === 'zero') {
-      _simDelta = 0;
-    } else if (preset === 'minus20') {
-      _simDelta = -20;
-    } else if (preset === 'plus20') {
-      _simDelta = 20;
-    } else if (preset === '1300' || preset === 'target1300') {
-      _simDelta = 1300 - cur;
-    } else if (preset === '1400' || preset === 'target1400') {
-      _simDelta = 1400 - cur;
-    }
-
-    var slider = document.getElementById('simSlider') || document.getElementById('fxDeltaSlider');
-    if (slider) {
-      slider.value = Math.min(50, Math.max(-50, _simDelta));
-    }
+    syncFxSimWithActivePreset();
     recalcFxSimulator();
   }
 
   function onSimSliderInput(val) {
     _simDelta = parseFloat(val);
+    if (!Number.isFinite(_simDelta)) _simDelta = 0;
+    _activeSimPreset = null;
+
+    var m = getFxSimMetrics();
+    var prevRounded = Math.round(m.chg * 10) / 10;
 
     // 슬라이더를 수동 조작할 때는 일치하는 프리셋이 있는 경우에만 활성화
     document.querySelectorAll('.fx-sim-btn').forEach(function(btn) {
       btn.classList.remove('active');
     });
-    if (_simDelta === 0) {
+    if (Math.abs(_simDelta - prevRounded) < 0.05) {
+      _activeSimPreset = 'prevDay';
+      _simDelta = m.chg;
+      var pb = document.getElementById('btnSimPrevDay');
+      if (pb) pb.classList.add('active');
+    } else if (_simDelta === 0) {
+      _activeSimPreset = 'current';
       var b = document.getElementById('btnSimCurrent');
       if (b) b.classList.add('active');
     } else if (_simDelta === -20) {
+      _activeSimPreset = 'minus20';
       var b = document.getElementById('btnSimMinus20');
       if (b) b.classList.add('active');
     } else if (_simDelta === 20) {
+      _activeSimPreset = 'plus20';
       var b = document.getElementById('btnSimPlus20');
       if (b) b.classList.add('active');
     }
