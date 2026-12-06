@@ -25,8 +25,9 @@
  */
 
 // ── 시트 이름 ─────────────────────────────────────────────
-export const LEDGER_SHEET_NAME = 'Ledger';
-export const MASTER_SHEET_NAME = 'Master';
+export const LEDGER_SHEET_NAME     = 'Ledger';
+export const MASTER_SHEET_NAME     = 'Master';
+export const LAB_ASSETS_SHEET_NAME = 'LabAssets';
 
 // ── Owner별 설정 ──────────────────────────────────────────
 export interface OwnerConfig {

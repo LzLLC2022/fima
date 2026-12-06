@@ -2217,6 +2217,7 @@
           <div style="display: flex; align-items: center; gap: 8px;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5c6ac4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #2d3748;">자산 현황</h3>
+            <span id="labAssetSyncStatus" style="font-size: 0.75rem; color: #718096; font-weight: 500;"></span>
           </div>
           <button onclick="openAssetModal()" style="padding: 7px 16px; border: none; background: #ebf4ff; color: #3182ce; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
             자산 및 부채정보 관리
@@ -3405,6 +3406,8 @@
     window._lastPfData = null;
     window._lastOverviewData = null;
     window._isFetchingLabData = false;
+    window._labAssetsCache = {};
+    window._labAssetsFetchPromises = {};
     loadMasterData();
     if (typeof updateLabAssets === 'function') updateLabAssets();
     if (typeof renderUsdExposureCard === 'function') renderUsdExposureCard();
@@ -9859,7 +9862,11 @@
 <!-- ===================== 자산/부채 입력 모달 ===================== -->
 <div id="assetModalBackdrop" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.45); align-items:center; justify-content:center;" onclick="if(event.target===this)closeAssetModal()">
   <div style="background:#fff; border-radius:14px; padding:24px; width:540px; max-width:95vw; max-height:90vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,0.22);">
-    <h3 style="font-size:1.05rem; font-weight:700; color:#3d2f7f; margin-bottom:20px; border-bottom:1px solid #e5e1f5; padding-bottom:10px;">📋 자산 및 부채 정보 입력</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #e5e1f5; padding-bottom:10px;">
+      <h3 style="font-size:1.05rem; font-weight:700; color:#3d2f7f; margin:0;">📋 자산 및 부채 정보 입력</h3>
+      <span id="assetModalOwnerBadge" style="font-size:0.72rem; background:#ebf4ff; color:#2b6cb0; padding:2px 8px; border-radius:10px; font-weight:600;"></span>
+    </div>
+    <div id="assetModalStatus" style="font-size:0.75rem; color:#718096; margin-bottom:14px; min-height:18px;"></div>
     
     <div style="margin-bottom: 24px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -9874,8 +9881,8 @@
     <div style="margin-bottom: 20px;">
       <h4 style="font-size:0.85rem; font-weight:700; color:#4a5568; margin-bottom:12px;">기타 자산 (단위: 원)</h4>
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">금융자산 (예금/적금 등)</label><input type="text" id="inpAssetFin" oninput="formatNumberInput(this)" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
-        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">기타자산</label><input type="text" id="inpAssetOther" oninput="formatNumberInput(this)" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
+        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">금융자산 (예금/적금 등)</label><input type="text" id="inpAssetFin" oninput="formatNumberInput(this); window._assetModalDirty = true;" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
+        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">기타자산</label><input type="text" id="inpAssetOther" oninput="formatNumberInput(this); window._assetModalDirty = true;" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
       </div>
       <div style="font-size:0.7rem; color:#a0aec0; margin-top:8px;">* 금융투자자산은 Fima 리포트 탭의 데이터를 자동으로 연동합니다.</div>
     </div>
@@ -9883,15 +9890,18 @@
     <div style="margin-bottom: 20px;">
       <h4 style="font-size:0.85rem; font-weight:700; color:#4a5568; margin-bottom:12px;">부채 구성 (단위: 원)</h4>
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">담보대출</label><input type="text" id="inpLiabMort" oninput="formatNumberInput(this)" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
-        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">신용대출</label><input type="text" id="inpLiabCred" oninput="formatNumberInput(this)" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
-        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">기타대출</label><input type="text" id="inpLiabOther" oninput="formatNumberInput(this)" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
+        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">담보대출</label><input type="text" id="inpLiabMort" oninput="formatNumberInput(this); window._assetModalDirty = true;" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
+        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">신용대출</label><input type="text" id="inpLiabCred" oninput="formatNumberInput(this); window._assetModalDirty = true;" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
+        <div><label style="font-size:0.75rem; color:#718096; margin-bottom:4px; display:block;">기타대출</label><input type="text" id="inpLiabOther" oninput="formatNumberInput(this); window._assetModalDirty = true;" style="width:100%; padding:8px; border:1px solid #e2e8f0; border-radius:6px;" placeholder="0" /></div>
       </div>
     </div>
 
-    <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #e5e1f5; padding-top:16px;">
-      <button onclick="closeAssetModal()" style="padding:8px 16px; border:1px solid #e2e8f0; background:#fff; border-radius:6px; font-weight:600; color:#4a5568; cursor:pointer;">취소</button>
-      <button onclick="saveAssetModal()" style="padding:8px 16px; border:none; background:#5c6ac4; border-radius:6px; font-weight:600; color:#fff; cursor:pointer;">저장</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #e5e1f5; padding-top:16px;">
+      <button type="button" id="btnAssetDeleteAll" onclick="deleteAllLabAssets()" style="padding:8px 14px; border:1px solid #feb2b2; background:#fff5f5; border-radius:6px; font-weight:600; color:#e53e3e; cursor:pointer; font-size:0.85rem;">전체 삭제</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" onclick="closeAssetModal()" style="padding:8px 16px; border:1px solid #e2e8f0; background:#fff; border-radius:6px; font-weight:600; color:#4a5568; cursor:pointer;">취소</button>
+        <button type="button" id="btnAssetSave" onclick="saveAssetModal()" style="padding:8px 16px; border:none; background:#5c6ac4; border-radius:6px; font-weight:600; color:#fff; cursor:pointer;">저장</button>
+      </div>
     </div>
   </div>
 </div>
@@ -9998,36 +10008,200 @@
     return Number((str + '').replace(/,/g, '')) || 0;
   }
 
+  window._labAssetsCache = window._labAssetsCache || {};
+  window._labAssetsFetchPromises = window._labAssetsFetchPromises || {};
+  window._assetModalDirty = false;
   let tempRealEstates = [];
 
+  function getLabAssetKeys() {
+    var sheetOwner = (typeof currentOwner !== 'undefined' && currentOwner) ? currentOwner : '';
+    var navSel = document.getElementById('navOwnerSelect');
+    var accOwner = (navSel && navSel.value)
+      ? navSel.value
+      : ((typeof currentAccountOwner !== 'undefined' && currentAccountOwner) ? currentAccountOwner : sheetOwner);
+    if (!sheetOwner) sheetOwner = accOwner;
+    return {
+      owner: sheetOwner,
+      accountOwner: accOwner || sheetOwner,
+      cacheKey: (sheetOwner || '') + '::' + (accOwner || sheetOwner || ''),
+      lsKey: 'fimaLabAssets_' + (accOwner || sheetOwner || '')
+    };
+  }
+
+  function normalizeLabAssetsData(raw) {
+    var d = raw || {};
+    var realEstates = Array.isArray(d.realEstates) ? d.realEstates.map(function(item, idx) {
+      return {
+        id: item.id !== undefined ? item.id : (idx + 1),
+        sheetRow: item.sheetRow,
+        type: String(item.type || ''),
+        date: String(item.date || ''),
+        inv: Number(item.inv) || 0,
+        mkt: Number(item.mkt) || 0
+      };
+    }) : [];
+
+    // 레거시 단일 부동산 필드 마이그레이션
+    if (!Array.isArray(d.realEstates) && (d.realEstateInv || d.realEstateMkt)) {
+      realEstates = [{
+        id: 1,
+        type: '기존 부동산',
+        date: '',
+        inv: Number(d.realEstateInv) || 0,
+        mkt: Number(d.realEstateMkt) || 0
+      }];
+    }
+
+    return {
+      realEstates: realEstates,
+      finAsset: Number(d.finAsset) || 0,
+      otherAsset: Number(d.otherAsset) || 0,
+      liabMort: Number(d.liabMort) || 0,
+      liabCred: Number(d.liabCred) || 0,
+      liabOther: Number(d.liabOther) || 0,
+      updatedAt: d.updatedAt || ''
+    };
+  }
+
+  function hasNonEmptyLabAssets(d) {
+    if (!d) return false;
+    return (d.realEstates && d.realEstates.length > 0) ||
+      d.finAsset > 0 || d.otherAsset > 0 ||
+      d.liabMort > 0 || d.liabCred > 0 || d.liabOther > 0;
+  }
+
+  function setAssetModalStatus(msg, isError) {
+    var el = document.getElementById('assetModalStatus');
+    if (!el) return;
+    el.style.color = isError ? '#e53e3e' : '#718096';
+    el.textContent = msg || '';
+  }
+
+  function setAssetModalBusy(busy, actionLabel) {
+    var saveBtn = document.getElementById('btnAssetSave');
+    var delBtn = document.getElementById('btnAssetDeleteAll');
+    if (saveBtn) {
+      saveBtn.disabled = busy;
+      saveBtn.style.opacity = busy ? '0.65' : '1';
+      saveBtn.textContent = (busy && actionLabel === 'save') ? '저장 중...' : '저장';
+    }
+    if (delBtn) {
+      delBtn.disabled = busy;
+      delBtn.style.opacity = busy ? '0.65' : '1';
+      delBtn.textContent = (busy && actionLabel === 'delete') ? '삭제 중...' : '전체 삭제';
+    }
+  }
+
+  function fetchLabAssets(force) {
+    var keys = getLabAssetKeys();
+    if (!keys.owner) {
+      return Promise.resolve({ data: normalizeLabAssetsData({}), exists: false, fromLocal: false });
+    }
+    if (!force && window._labAssetsCache[keys.cacheKey]) {
+      return Promise.resolve({ data: window._labAssetsCache[keys.cacheKey], exists: true, fromLocal: false });
+    }
+    if (!force && window._labAssetsFetchPromises[keys.cacheKey]) {
+      return window._labAssetsFetchPromises[keys.cacheKey];
+    }
+
+    var syncEl = document.getElementById('labAssetSyncStatus');
+    if (syncEl) syncEl.textContent = '(엑셀 불러오는 중...)';
+
+    var url = '/api/lab-assets?owner=' + encodeURIComponent(keys.owner) + '&accountOwner=' + encodeURIComponent(keys.accountOwner);
+    var p = fetch(url)
+      .then(function(res) { return res.json(); })
+      .then(function(json) {
+        delete window._labAssetsFetchPromises[keys.cacheKey];
+        if (!json || !json.success) {
+          throw new Error((json && json.error) || '자산 정보 조회 실패');
+        }
+        var sheetData = normalizeLabAssetsData(json.data || {});
+        var fromLocal = false;
+
+        // LabAssets 시트가 아직 없고 기존 브라우저 localStorage에 값이 있으면 마이그레이션 안내용으로 표시
+        if (!json.exists && !hasNonEmptyLabAssets(sheetData)) {
+          try {
+            var lsRaw = JSON.parse(localStorage.getItem(keys.lsKey) || 'null');
+            if (lsRaw) {
+              var lsNorm = normalizeLabAssetsData(lsRaw);
+              if (hasNonEmptyLabAssets(lsNorm)) {
+                sheetData = lsNorm;
+                fromLocal = true;
+              }
+            }
+          } catch (_) {}
+        } else {
+          try { localStorage.setItem(keys.lsKey, JSON.stringify(sheetData)); } catch (_) {}
+        }
+
+        window._labAssetsCache[keys.cacheKey] = sheetData;
+        if (syncEl) syncEl.textContent = '';
+        return { data: sheetData, exists: !!json.exists, fromLocal: fromLocal };
+      })
+      .catch(function(err) {
+        delete window._labAssetsFetchPromises[keys.cacheKey];
+        console.warn('Lab assets fetch error:', err);
+        if (syncEl) syncEl.textContent = '';
+        var fallback = normalizeLabAssetsData({});
+        try {
+          fallback = normalizeLabAssetsData(JSON.parse(localStorage.getItem(keys.lsKey) || '{}'));
+        } catch (_) {}
+        return { data: fallback, exists: false, fromLocal: true, error: err.message };
+      });
+
+    window._labAssetsFetchPromises[keys.cacheKey] = p;
+    return p;
+  }
+
+  function populateAssetModalFields(data) {
+    var norm = normalizeLabAssetsData(data);
+    tempRealEstates = JSON.parse(JSON.stringify(norm.realEstates));
+    document.getElementById('inpAssetFin').value = (norm.finAsset || 0).toLocaleString();
+    document.getElementById('inpAssetOther').value = (norm.otherAsset || 0).toLocaleString();
+    document.getElementById('inpLiabMort').value = (norm.liabMort || 0).toLocaleString();
+    document.getElementById('inpLiabCred').value = (norm.liabCred || 0).toLocaleString();
+    document.getElementById('inpLiabOther').value = (norm.liabOther || 0).toLocaleString();
+    renderRealEstateList();
+  }
+
   function openAssetModal() {
-    const ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
-    let data = JSON.parse(localStorage.getItem('fimaLabAssets_' + ownerKey) || '{}');
-    
-    // 마이그레이션: 기존 단일 부동산 데이터를 배열로 변환
-    if (!data.realEstates) {
-      if (data.realEstateInv || data.realEstateMkt) {
-        data.realEstates = [{
-          id: Date.now(),
-          type: "기존 부동산",
-          date: "",
-          inv: data.realEstateInv || 0,
-          mkt: data.realEstateMkt || 0
-        }];
-      } else {
-        data.realEstates = [];
+    var keys = getLabAssetKeys();
+    var badgeEl = document.getElementById('assetModalOwnerBadge');
+    if (badgeEl) badgeEl.textContent = keys.accountOwner ? ('👤 ' + keys.accountOwner) : '';
+
+    window._assetModalDirty = false;
+    setAssetModalBusy(false);
+
+    var initialData = window._labAssetsCache[keys.cacheKey];
+    if (!initialData) {
+      try {
+        initialData = normalizeLabAssetsData(JSON.parse(localStorage.getItem(keys.lsKey) || '{}'));
+      } catch (_) {
+        initialData = normalizeLabAssetsData({});
       }
     }
-    tempRealEstates = JSON.parse(JSON.stringify(data.realEstates));
-
-    document.getElementById('inpAssetFin').value = (data.finAsset || 0).toLocaleString();
-    document.getElementById('inpAssetOther').value = (data.otherAsset || 0).toLocaleString();
-    document.getElementById('inpLiabMort').value = (data.liabMort || 0).toLocaleString();
-    document.getElementById('inpLiabCred').value = (data.liabCred || 0).toLocaleString();
-    document.getElementById('inpLiabOther').value = (data.liabOther || 0).toLocaleString();
-    
-    renderRealEstateList();
+    populateAssetModalFields(initialData);
+    setAssetModalStatus('관리 엑셀(LabAssets 시트)에서 최신 정보를 확인 중...', false);
     document.getElementById('assetModalBackdrop').style.display = 'flex';
+
+    fetchLabAssets(true).then(function(res) {
+      var backdrop = document.getElementById('assetModalBackdrop');
+      if (!backdrop || backdrop.style.display !== 'flex') return;
+      if (res.error) {
+        setAssetModalStatus('엑셀 조회 중 오류가 발생했습니다: ' + res.error, true);
+        return;
+      }
+      if (!window._assetModalDirty) {
+        populateAssetModalFields(res.data);
+      }
+      if (res.fromLocal) {
+        setAssetModalStatus('기존 브라우저 임시 데이터를 불러왔습니다. [저장] 시 엑셀에 반영됩니다.', false);
+      } else if (hasNonEmptyLabAssets(res.data)) {
+        setAssetModalStatus('관리 엑셀(LabAssets 시트)과 동기화되었습니다.', false);
+      } else {
+        setAssetModalStatus('저장된 내역이 없습니다. 입력 후 [저장]을 누르면 엑셀에 저장됩니다.', false);
+      }
+    });
   }
 
   function closeAssetModal() {
@@ -10035,8 +10209,9 @@
   }
 
   function addRealEstateItem() {
+    window._assetModalDirty = true;
     tempRealEstates.push({
-      id: Date.now() + Math.random(),
+      id: Date.now() + '_' + Math.floor(Math.random() * 10000),
       type: "",
       date: "",
       inv: 0,
@@ -10045,13 +10220,17 @@
     renderRealEstateList();
   }
 
-  function removeRealEstateItem(id) {
-    tempRealEstates = tempRealEstates.filter(item => item.id !== id);
+  function removeRealEstateItem(index) {
+    window._assetModalDirty = true;
+    if (index >= 0 && index < tempRealEstates.length) {
+      tempRealEstates.splice(index, 1);
+    }
     renderRealEstateList();
   }
 
-  function updateRealEstateItem(id, field, value) {
-    const item = tempRealEstates.find(item => item.id === id);
+  function updateRealEstateItem(index, field, value) {
+    window._assetModalDirty = true;
+    var item = tempRealEstates[index];
     if (item) {
       item[field] = value;
     }
@@ -10072,26 +10251,26 @@
       itemDiv.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <strong style="font-size:0.75rem; color:#2d3748;">부동산 #${index + 1}</strong>
-          <button type="button" onclick="removeRealEstateItem(${item.id})" style="background:none; border:none; color:#e53e3e; font-size:0.75rem; cursor:pointer; font-weight:600;">삭제</button>
+          <button type="button" onclick="removeRealEstateItem(${index})" style="background:none; border:none; color:#e53e3e; font-size:0.75rem; cursor:pointer; font-weight:600;">삭제</button>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
           <div>
             <label style="font-size:0.7rem; color:#718096; margin-bottom:4px; display:block;">구분 (아파트/상가 등)</label>
-            <input type="text" onchange="updateRealEstateItem(${item.id}, 'type', this.value)" value="${item.type || ''}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" placeholder="예: 아파트" />
+            <input type="text" oninput="updateRealEstateItem(${index}, 'type', this.value)" value="${escapeHtmlAttr(item.type || '')}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" placeholder="예: 아파트" />
           </div>
           <div>
             <label style="font-size:0.7rem; color:#718096; margin-bottom:4px; display:block;">매입시기</label>
-            <input type="date" onchange="updateRealEstateItem(${item.id}, 'date', this.value)" value="${item.date || ''}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
+            <input type="date" oninput="updateRealEstateItem(${index}, 'date', this.value)" onchange="updateRealEstateItem(${index}, 'date', this.value)" value="${escapeHtmlAttr(item.date || '')}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div>
             <label style="font-size:0.7rem; color:#718096; margin-bottom:4px; display:block;">매입가격 (투자원금)</label>
-            <input type="text" oninput="formatNumberInput(this)" onchange="updateRealEstateItem(${item.id}, 'inv', unformatNumber(this.value))" value="${(item.inv || 0).toLocaleString()}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
+            <input type="text" oninput="formatNumberInput(this); updateRealEstateItem(${index}, 'inv', unformatNumber(this.value))" value="${(Number(item.inv) || 0).toLocaleString()}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
           </div>
           <div>
             <label style="font-size:0.7rem; color:#718096; margin-bottom:4px; display:block;">현재가격</label>
-            <input type="text" oninput="formatNumberInput(this)" onchange="updateRealEstateItem(${item.id}, 'mkt', unformatNumber(this.value))" value="${(item.mkt || 0).toLocaleString()}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
+            <input type="text" oninput="formatNumberInput(this); updateRealEstateItem(${index}, 'mkt', unformatNumber(this.value))" value="${(Number(item.mkt) || 0).toLocaleString()}" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; font-size:0.75rem;" />
           </div>
         </div>
       `;
@@ -10099,68 +10278,152 @@
     });
   }
 
-  function saveAssetModal() {
-    const ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
-    let data = JSON.parse(localStorage.getItem('fimaLabAssets_' + ownerKey) || '{}');
-    
-    data.realEstates = tempRealEstates;
-    
-    data.finAsset = unformatNumber(document.getElementById('inpAssetFin').value);
-    data.otherAsset = unformatNumber(document.getElementById('inpAssetOther').value);
-    data.liabMort = unformatNumber(document.getElementById('inpLiabMort').value);
-    data.liabCred = unformatNumber(document.getElementById('inpLiabCred').value);
-    data.liabOther = unformatNumber(document.getElementById('inpLiabOther').value);
-    localStorage.setItem('fimaLabAssets_' + ownerKey, JSON.stringify(data));
-    closeAssetModal();
-    updateLabAssets();
+  async function saveAssetModal() {
+    var keys = getLabAssetKeys();
+    if (!keys.owner) {
+      setAssetModalStatus('로그인 사용자(Owner) 정보를 확인할 수 없습니다.', true);
+      return;
+    }
+
+    var payload = {
+      realEstates: tempRealEstates.map(function(item) {
+        return {
+          type: String(item.type || '').trim(),
+          date: String(item.date || '').trim(),
+          inv: Number(item.inv) || 0,
+          mkt: Number(item.mkt) || 0
+        };
+      }),
+      finAsset: unformatNumber(document.getElementById('inpAssetFin').value),
+      otherAsset: unformatNumber(document.getElementById('inpAssetOther').value),
+      liabMort: unformatNumber(document.getElementById('inpLiabMort').value),
+      liabCred: unformatNumber(document.getElementById('inpLiabCred').value),
+      liabOther: unformatNumber(document.getElementById('inpLiabOther').value)
+    };
+
+    setAssetModalBusy(true, 'save');
+    setAssetModalStatus('관리 엑셀(LabAssets 시트)에 저장 중...', false);
+
+    try {
+      var res = await fetch('/api/lab-assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner: keys.owner,
+          accountOwner: keys.accountOwner,
+          data: payload
+        })
+      });
+      var json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error((json && json.error) || '저장에 실패했습니다.');
+      }
+
+      var savedData = normalizeLabAssetsData(json.data || payload);
+      window._labAssetsCache[keys.cacheKey] = savedData;
+      try { localStorage.setItem(keys.lsKey, JSON.stringify(savedData)); } catch (_) {}
+
+      setAssetModalBusy(false);
+      closeAssetModal();
+      updateLabAssets();
+    } catch (err) {
+      setAssetModalBusy(false);
+      setAssetModalStatus('저장 오류: ' + err.message, true);
+    }
+  }
+
+  async function deleteAllLabAssets() {
+    var keys = getLabAssetKeys();
+    if (!keys.owner) {
+      setAssetModalStatus('로그인 사용자(Owner) 정보를 확인할 수 없습니다.', true);
+      return;
+    }
+    if (!confirm('[' + keys.accountOwner + ']의 저장된 자산 및 부채 정보를 관리 엑셀에서 모두 삭제하시겠습니까?')) {
+      return;
+    }
+
+    setAssetModalBusy(true, 'delete');
+    setAssetModalStatus('관리 엑셀(LabAssets 시트)에서 삭제 중...', false);
+
+    try {
+      var res = await fetch('/api/lab-assets', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner: keys.owner,
+          accountOwner: keys.accountOwner
+        })
+      });
+      var json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error((json && json.error) || '삭제에 실패했습니다.');
+      }
+
+      var emptyData = normalizeLabAssetsData({});
+      window._labAssetsCache[keys.cacheKey] = emptyData;
+      try { localStorage.removeItem(keys.lsKey); } catch (_) {}
+
+      setAssetModalBusy(false);
+      closeAssetModal();
+      updateLabAssets();
+    } catch (err) {
+      setAssetModalBusy(false);
+      setAssetModalStatus('삭제 오류: ' + err.message, true);
+    }
   }
 
   function updateLabAssets() {
-    const ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
-    let data = JSON.parse(localStorage.getItem('fimaLabAssets_' + ownerKey) || '{}');
-    
-        let fimaNetInv = 0;
+    var keys = getLabAssetKeys();
+    var data = window._labAssetsCache[keys.cacheKey];
+    if (!data) {
+      try {
+        data = normalizeLabAssetsData(JSON.parse(localStorage.getItem(keys.lsKey) || '{}'));
+      } catch (_) {
+        data = normalizeLabAssetsData({});
+      }
+      if (keys.owner && !window._labAssetsFetchPromises[keys.cacheKey]) {
+        fetchLabAssets(false).then(function() {
+          updateLabAssets();
+        });
+      }
+    }
+
+    let fimaNetInv = 0;
     let fimaMktVal = 0;
     if (typeof window._labTotalPfData !== 'undefined') {
       fimaNetInv = (window._labTotalPfData && window._labTotalPfData.summary) ? (window._labTotalPfData.summary.netInvestmentKRW || 0) : 0;
       fimaMktVal = (window._labTotalPfData && window._labTotalPfData.summary) ? (window._labTotalPfData.summary.marketValueKRW || 0) : 0;
-    } else {
-      let owner = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : '';
-      if (owner) {
-        if (window._isFetchingLabData) return;
-        window._isFetchingLabData = true;
-        
-        // 로딩 표시
-        if(document.getElementById('labNetAsset')) document.getElementById('labNetAsset').textContent = '로딩 중...';
-        if(document.getElementById('labTotalAsset')) document.getElementById('labTotalAsset').textContent = '로딩 중...';
-        if(document.getElementById('txtAssetFima')) document.getElementById('txtAssetFima').textContent = '로딩 중...';
-        
-        let reqBody = { owner: currentOwner || owner, accountOwner: currentAccountOwner || owner };
-        fetch('/api/portfolio-analysis', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(reqBody)
-        })
-        .then(res => res.json())
-        .then(d => {
-           window._isFetchingLabData = false;
-           window._labTotalPfData = d;
-           updateLabAssets();
-           if (typeof renderUsdExposureCard === 'function') renderUsdExposureCard();
-        }).catch(e => {
-           console.log('Portfolio fetch error', e);
-           window._isFetchingLabData = false;
-           window._labTotalPfData = null;
-           updateLabAssets();
-        });
-        return;
-      }
+    } else if (keys.owner) {
+      if (window._isFetchingLabData) return;
+      window._isFetchingLabData = true;
+      
+      // 로딩 표시
+      if(document.getElementById('labNetAsset')) document.getElementById('labNetAsset').textContent = '로딩 중...';
+      if(document.getElementById('labTotalAsset')) document.getElementById('labTotalAsset').textContent = '로딩 중...';
+      if(document.getElementById('txtAssetFima')) document.getElementById('txtAssetFima').textContent = '로딩 중...';
+      
+      let reqBody = { owner: keys.owner, accountOwner: keys.accountOwner };
+      fetch('/api/portfolio-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqBody)
+      })
+      .then(res => res.json())
+      .then(d => {
+         window._isFetchingLabData = false;
+         window._labTotalPfData = d;
+         updateLabAssets();
+         if (typeof renderUsdExposureCard === 'function') renderUsdExposureCard();
+      }).catch(e => {
+         console.log('Portfolio fetch error', e);
+         window._isFetchingLabData = false;
+         window._labTotalPfData = null;
+         updateLabAssets();
+      });
+      return;
     }
 
     let realEstates = data.realEstates || [];
-    if (!data.realEstates && (data.realEstateInv || data.realEstateMkt)) {
-      realEstates = [{ inv: data.realEstateInv || 0, mkt: data.realEstateMkt || 0 }];
-    }
 
     let realEstateInv = realEstates.reduce((sum, item) => sum + (Number(item.inv) || 0), 0);
     let realEstateMkt = realEstates.reduce((sum, item) => sum + (Number(item.mkt) || 0), 0);

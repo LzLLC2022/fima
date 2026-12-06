@@ -37,7 +37,7 @@
 import { google } from 'googleapis';
 
 // 시트명·설정은 lib/config.ts 에서 관리
-export { LEDGER_SHEET_NAME, MASTER_SHEET_NAME } from '@/lib/config';
+export { LEDGER_SHEET_NAME, MASTER_SHEET_NAME, LAB_ASSETS_SHEET_NAME } from '@/lib/config';
 
 // Vercel 환경변수: GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY (모든 owner 공유)
 /**
