@@ -1181,7 +1181,8 @@
   <div class="tabs">
     <!-- 2단계: 서브탭 (조회 그룹) -->
     <div id="subtabs-view" style="display:flex;">
-      <button class="tab-btn active" id="subtab-overview"   onclick="switchTab('overview')">현황</button>
+      <button class="tab-btn active" id="subtab-dashboard"  onclick="switchTab('dashboard')">대시보드</button>
+      <button class="tab-btn"        id="subtab-overview"   onclick="switchTab('overview')">현황</button>
       <button class="tab-btn"        id="subtab-query"      onclick="switchTab('query')">거래 조회</button>
       <button class="tab-btn"        id="subtab-portfolio"  onclick="switchTab('portfolio')">리포트</button>
       <button class="tab-btn"        id="subtab-rebalance"  onclick="switchTab('rebalance')">리밸런싱</button>
@@ -1197,7 +1198,7 @@
   <div class="tab-wrapper">
 
     <!-- ===================== 현황 탭 ===================== -->
-    <div id="tab-overview" class="tab-content active">
+    <div id="tab-overview" class="tab-content">
 
       <!-- 현황 필터 카드 -->
       <div class="card collapsible-card" id="ovFilterCard" style="margin-bottom:14px;">
@@ -1865,8 +1866,13 @@
 
     </div>
 
-    <!-- ===================== 실험실 탭 ===================== -->
+    <!-- ===================== 실험실 탭 (신규 실험 기능용) ===================== -->
     <div id="tab-lab" class="tab-content">
+      <div class="empty-state"><div class="icon">🧪</div>실험실 기능이 대시보드 탭으로 이동되었습니다.<br>새로운 실험 기능이 이곳에 추가됩니다.</div>
+    </div><!-- /tab-lab -->
+
+    <!-- ===================== 대시보드 탭 (구 실험실) ===================== -->
+    <div id="tab-dashboard" class="tab-content active">
       
       <!-- 시장 지수 섹션 -->
       <div class="market-index-section" style="background: #f8f9fb; padding: 16px; border-radius: 12px; margin-bottom: 24px;">
@@ -2785,7 +2791,7 @@
         </div>
       </div>
 
-    </div><!-- /tab-lab -->
+    </div><!-- /tab-dashboard -->
 
     <!-- ===================== 거래 조회 탭 ===================== -->
     <div id="tab-query" class="tab-content">
@@ -3428,13 +3434,13 @@
     document.getElementById('group-manage-btn').classList.toggle('active', group === 'manage');
     document.getElementById('subtabs-view').style.display   = group === 'view'   ? 'flex' : 'none';
     document.getElementById('subtabs-manage').style.display = group === 'manage' ? 'flex' : 'none';
-    if (group === 'view')   switchTab('overview');
+    if (group === 'view')   switchTab('dashboard');
     if (group === 'manage') switchTab('input');
   }
 
   // ---- 서브탭 전환 (2단계) ----
   function switchTab(tab) {
-    ['overview', 'input', 'query', 'portfolio', 'rebalance', 'watchlist', 'lab'].forEach(function(id) {
+    ['dashboard', 'overview', 'input', 'query', 'portfolio', 'rebalance', 'watchlist', 'lab'].forEach(function(id) {
       var btn = document.getElementById('subtab-' + id);
       if (btn) btn.classList.toggle('active', id === tab);
       var content = document.getElementById('tab-' + id);
@@ -3442,7 +3448,7 @@
     });
     if (tab === 'overview')   loadPortfolioData(false);
     if (tab === 'portfolio')  loadPortfolioAnalysis();
-    if (tab === 'lab')  { loadLabPortfolioAnalysis(); if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection(); }
+    if (tab === 'dashboard')  { loadLabPortfolioAnalysis(); if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection(); }
     if (tab === 'rebalance')  loadRebalanceData(false);
     if (tab === 'watchlist')  loadWatchlistData(false);
   }
@@ -3461,6 +3467,9 @@
         loadLedgerTickers();
         // 현황 탭 자동 로드
         loadPortfolioData(true);
+        // 대시보드 탭이 활성 상태면 대시보드 데이터도 로드
+        var dashBtn = document.getElementById('subtab-dashboard');
+        if (dashBtn && dashBtn.classList.contains('active') && typeof window.switchTab === 'function') window.switchTab('dashboard');
       }).catch(err => {
         showAlert('마스터 데이터 로딩 실패: ' + err.message, 'error');
         showLoading(false);
@@ -9939,7 +9948,6 @@
               <option value="4">4월</option>
               <option value="5">5월</option>
               <option value="6">6월</option>
-              <option value="7">7월</option>
               <option value="8">8월</option>
               <option value="9">9월</option>
               <option value="10">10월</option>
@@ -10521,7 +10529,7 @@
     window.origSwitchTabLab = window.switchTab;
     window.switchTab = function(tab) {
       if (window.origSwitchTabLab) window.origSwitchTabLab(tab);
-      if (tab === 'lab') {
+      if (tab === 'dashboard') {
         updateLabAssets();
         if (typeof updateLabPension === 'function') updateLabPension();
       }
@@ -11094,15 +11102,15 @@
     window.origSwitchTabLab2 = window.switchTab;
     window.switchTab = function(tab) {
       try { if (window.origSwitchTabLab2) window.origSwitchTabLab2(tab); } catch(e) { console.error("orig switchTab error:", e); }
-      if (tab === 'lab') {
+      if (tab === 'dashboard') {
         loadFearGreedData();
       }
     };
     
     // 강제 초기 실행 (페이지 로드시 실험실 탭이 기본이거나 새로고침 시 탭 유지 기능 등에 대응)
     setTimeout(() => {
-       const activeTab = document.querySelector('.tab-nav.active');
-       if (activeTab && activeTab.textContent.includes('실험실')) {
+       const activeTab = document.querySelector('.tab-btn.active');
+       if (activeTab && activeTab.id === 'subtab-dashboard') {
           loadFearGreedData();
        }
     }, 500);
@@ -11614,7 +11622,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     window.origSwitchTabLab4 = window.switchTab;
     window.switchTab = function(tab) {
       try { if (window.origSwitchTabLab4) window.origSwitchTabLab4(tab); } catch(e) {}
-      if (tab === 'lab') {
+      if (tab === 'dashboard') {
         renderGuruTabs();
         fetchGuruData();
         if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection();
@@ -11623,7 +11631,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     
     setTimeout(() => {
        const activeTab = document.querySelector('.tab-btn.active');
-       if (activeTab && activeTab.id === 'subtab-lab') {
+       if (activeTab && activeTab.id === 'subtab-dashboard') {
           renderGuruTabs();
           fetchGuruData();
           if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection();
@@ -12586,7 +12594,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     }
   });
   setTimeout(function() {
-    var labTabBtn = document.getElementById('subtab-lab');
+    var labTabBtn = document.getElementById('subtab-dashboard');
     if (labTabBtn) {
       labTabBtn.addEventListener('click', function() {
         setTimeout(function() {
