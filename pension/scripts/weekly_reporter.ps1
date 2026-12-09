@@ -358,7 +358,7 @@ foreach ($item in $config.portfolio.holdings) {
     
     $evalVal = $close * $item.shares
     $weight = 0; if ($totalEval -gt 0) { $weight = [math]::Round(($evalVal / $totalEval) * 100, 1) }
-    $targetAmt = ($totalEval + $cash) * ($item.target_weight / 100)
+    $targetAmt = $totalEval * ($item.target_weight / 100)
     $targetShares = 0; if ($close -gt 0) { $targetShares = $targetAmt / $close }
     $ttmDivTarget = $ttmDivDict[$item.ticker]
     if ($null -eq $ttmDivTarget) { $ttmDivTarget = 0 }
@@ -433,7 +433,7 @@ $template = $template -replace '\{\{AVG_DIVIDEND_YIELD\}\}', "$avgYield"
 $template = $template -replace '\{\{ANNUAL_DIVIDEND\}\}', ("{0:N0}" -f $totalAnnualDiv)
 $template = $template -replace '\{\{MONTHLY_DIVIDEND\}\}', ("{0:N0}" -f ($totalAnnualDiv / 12))
 
-$projectedAvgYield = 0; if (($totalEval + $cash) -gt 0) { $projectedAvgYield = [math]::Round(($totalProjectedAnnualDiv / ($totalEval + $cash)) * 100, 2) }
+$projectedAvgYield = 0; if ($totalEval -gt 0) { $projectedAvgYield = [math]::Round(($totalProjectedAnnualDiv / $totalEval) * 100, 2) }
 $template = $template -replace '\{\{PROJECTED_AVG_YIELD\}\}', "$projectedAvgYield"
 $template = $template -replace '\{\{PROJECTED_ANNUAL_DIV\}\}', ("{0:N0}" -f $totalProjectedAnnualDiv)
 $template = $template -replace '\{\{PROJECTED_MONTHLY_DIV\}\}', ("{0:N0}" -f ($totalProjectedAnnualDiv / 12))
