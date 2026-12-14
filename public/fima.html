@@ -5928,7 +5928,33 @@
           + '</tr>';
 
         tbody.innerHTML = pfSortedRegions.map(function(region) {
-          var hdr = '<tr class="region-group-hdr" data-region="' + region + '" onclick="toggleRegionGroup(this)"><td colspan="8"><span class="rg-toggle">▼</span> 🌏 ' + region + '</td></tr>';
+          // Region 합계 (현황 탭 STOCK 현황과 동일하게 Region 통화 기준)
+          var rItems = pfGrouped[region];
+          var rCur   = (rItems[0] && rItems[0].currency) || 'KRW';
+          var rIsK   = (rCur === 'KRW');
+          var rFmt   = function(v) {
+            return rIsK
+              ? Math.round(v).toLocaleString('ko-KR')
+              : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          };
+          var rBuy = 0, rMv = 0, rDiv = 0;
+          rItems.forEach(function(s) {
+            rBuy += Number(rIsK ? (s.buyCostFX || s.buyCostKRW) : s.buyCostFX) || 0;
+            rMv  += Number(rIsK ? (s.marketValueFX || s.marketValueKRW) : s.marketValueFX) || 0;
+            rDiv += Number(rIsK ? s.cumDividendKRW : s.cumDividendFX) || 0;
+          });
+          var rPnl = rMv - rBuy;
+          var rPct = rBuy > 0 ? (rPnl / rBuy * 100) : 0;
+          var rGainCol = rPnl >= 0 ? '#c53030' : '#7c6ce0';
+          var hdr = '<tr class="region-group-hdr" data-region="' + region + '" onclick="toggleRegionGroup(this)">'
+            + '<td><span class="rg-toggle">▼</span> 🌏 ' + region + '</td>'
+            + '<td style="text-align:right;">' + rFmt(rBuy) + ' ' + rCur + '</td>'
+            + '<td style="text-align:right;">' + rFmt(rMv) + ' ' + rCur + '</td>'
+            + '<td style="text-align:right;color:' + rGainCol + ';">' + (rPnl >= 0 ? '+' : '') + rFmt(rPnl) + ' ' + rCur + '</td>'
+            + '<td style="text-align:right;color:' + pnlCol(rPct) + ';">' + fmtPct(rPct) + '</td>'
+            + '<td style="text-align:right;color:#276749;">' + (rDiv > 0 ? rFmt(rDiv) + ' ' + rCur : '-') + '</td>'
+            + '<td></td><td></td>'
+            + '</tr>';
           var rows = pfGrouped[region].map(function(st) {
           var cur   = st.currency || 'KRW';
           var isKRW = (cur === 'KRW');
