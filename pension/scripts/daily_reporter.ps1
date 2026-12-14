@@ -145,6 +145,60 @@ $oneYearAgo = $now - (365 * 24 * 3600)
 
 $lastTradingDateStr = ""
 
+# ---------------------------------------------------------------------------
+# 기준일(Base date) 계산 - 항상 KST 기준
+# GitHub Actions 러너는 UTC이고, 스케줄 실행이 다음 날 아침(KST)까지 밀리는 경우가 많다.
+# 리포트는 "마지막으로 장이 마감된 거래일" 종가를 기준으로 하고,
+# 전일 대비는 그 기준일 종가 - 직전 거래일 종가로 계산한다.
+#  - KST 15:40 이후 실행: 오늘까지 포함 / 그 전 실행: 어제까지만 포함
+#  - 주말·휴장일은 일봉 데이터에 행이 없으므로 자연스럽게 건너뛴다.
+#  - 환경변수 REPORT_BASE_DATE(yyyy-MM-dd)로 기준일 상한을 강제할 수 있다(재실행/검증용).
+# ---------------------------------------------------------------------------
+$kstNow = [DateTime]::UtcNow.AddHours(9)   # 한국은 서머타임이 없으므로 고정 +9
+if (-not [string]::IsNullOrWhiteSpace($env:REPORT_BASE_DATE)) {
+    $baseLimit = [DateTime]::ParseExact($env:REPORT_BASE_DATE, "yyyy-MM-dd", [System.Globalization.CultureInfo]::InvariantCulture)
+} elseif ($kstNow.TimeOfDay -ge [TimeSpan]::FromMinutes(15 * 60 + 40)) {
+    $baseLimit = $kstNow.Date
+} else {
+    $baseLimit = $kstNow.Date.AddDays(-1)
+}
+Write-Host "KST now: $($kstNow.ToString('yyyy-MM-dd HH:mm')), base date limit: $($baseLimit.ToString('yyyy-MM-dd'))"
+
+# 네이버 일봉(siseJson)에서 기준일 이하 마지막 두 거래일 종가를 가져온다.
+# 반환: @{ date = 'yyyyMMdd'; close = int; prevDate = 'yyyyMMdd'; prevClose = int } 또는 $null
+function Get-DailyClosePair([string]$ticker, [DateTime]$limitDate) {
+    $start = $limitDate.AddDays(-20).ToString("yyyyMMdd")
+    $end = $limitDate.ToString("yyyyMMdd")
+    $histUrl = "https://api.finance.naver.com/siseJson.naver?symbol=$ticker&requestType=1&startTime=$start&endTime=$end&timeframe=day"
+    try {
+        $raw = (Invoke-WebRequest -Uri $histUrl -Headers @{ "User-Agent" = "Mozilla/5.0" } -UseBasicParsing -ErrorAction Stop).Content
+    } catch {
+        Write-Host "Daily history fetch failed for $($ticker): $_"
+        return $null
+    }
+    return (ConvertFrom-SiseJson $raw $end)
+}
+
+# siseJson 응답(JSON 유사 텍스트)에서 [날짜, 시가, 고가, 저가, 종가, ...] 행을 파싱
+function ConvertFrom-SiseJson([string]$raw, [string]$endYmd) {
+    $rows = @()
+    $rx = [regex]'\[\s*"(\d{8})"\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)'
+    foreach ($m in $rx.Matches($raw)) {
+        $d = $m.Groups[1].Value
+        if ($d -le $endYmd) {
+            $rows += [PSCustomObject]@{ date = $d; close = [int][double]$m.Groups[2].Value }
+        }
+    }
+    $rows = @($rows | Sort-Object date)
+    if ($rows.Count -lt 2) { return $null }
+    $last = $rows[$rows.Count - 1]
+    $prev = $rows[$rows.Count - 2]
+    return @{ date = $last.date; close = $last.close; prevDate = $prev.date; prevClose = $prev.close }
+}
+
+$closeDict = @{}
+$baseYmd = ""
+
 foreach ($item in $config.portfolio.holdings) {
     if ($item.ticker -eq "-" -or $item.ticker -eq "") { continue }
 
@@ -175,28 +229,28 @@ foreach ($item in $config.portfolio.holdings) {
     if ($item.ticker -eq "-" -or $item.ticker -eq "") { continue }
 
     try {
-        # Fetch Price from Naver Polling API (Supports ETN/Fund codes like 0018C0)
-        $url = "https://polling.finance.naver.com/api/realtime/domestic/stock/$($item.ticker)"
-        $response = Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = "Mozilla/5.0" } -ErrorAction SilentlyContinue
-        
+        # 기준일 종가와 직전 거래일 종가를 일봉 데이터에서 가져온다.
+        # (실시간 polling API의 compareToPreviousClosePriceRaw는 아침에 새 거래일로 넘어가면
+        #  종가=전일 종가, 대비=0으로 초기화되므로 마감 리포트에 쓰면 안 된다.)
         $close = 0
         $compare = 0
-        $fetchSuccess = $false
-        if ($null -ne $response -and $null -ne $response.datas -and $response.datas.Count -gt 0) {
-            $data = $response.datas[0]
-            $close = [int]($data.closePriceRaw)
-            $compare = [int]($data.compareToPreviousClosePriceRaw)
-            $fetchSuccess = $true
-            $tDate = $data.localTradedAt
-            if ($null -ne $tDate -and [string]::IsNullOrEmpty($lastTradingDateStr) -and $tDate.Length -ge 10) {
-                $lastTradingDateStr = $tDate.Substring(5, 2) + "월 " + $tDate.Substring(8, 2) + "일"
-            }
+        $pair = Get-DailyClosePair $item.ticker $baseLimit
+        if ($null -ne $pair) {
+            $close = $pair.close
+            $compare = $pair.close - $pair.prevClose
+            if ($pair.date -gt $baseYmd) { $baseYmd = $pair.date }
+            Write-Host "$($item.ticker): $($pair.date) $($pair.close) vs $($pair.prevDate) $($pair.prevClose) => $compare"
         } else {
-            # Fallback if Naver fails
-            $close = 0
-            $compare = 0
+            # Fallback: 일봉 조회 실패 시 실시간 API의 현재가만 사용(대비는 0으로 표시)
+            $url = "https://polling.finance.naver.com/api/realtime/domestic/stock/$($item.ticker)"
+            $response = Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = "Mozilla/5.0" } -ErrorAction SilentlyContinue
+            if ($null -ne $response -and $null -ne $response.datas -and $response.datas.Count -gt 0) {
+                $close = [int]($response.datas[0].closePriceRaw)
+            }
+            Write-Host "WARN: $($item.ticker) daily history unavailable, fallback close=$close, change=0"
         }
-        
+        $closeDict[$item.ticker] = $close
+
         $logPrice = $close
         $logHoldings[$item.ticker] = @{ shares = $item.shares; avg_price = $item.avg_price }
         $logPrices[$item.ticker] = $logPrice
@@ -287,9 +341,10 @@ foreach ($item in $config.portfolio.holdings) {
     }
 }
 
-if ([string]::IsNullOrEmpty($lastTradingDateStr)) {
-    $lastTradingDateStr = (Get-Date).ToString("MM월 dd일")
-}
+# 기준일(실제 마지막 거래일). 일봉 조회가 전부 실패하면 기준일 상한을 사용
+if ([string]::IsNullOrEmpty($baseYmd)) { $baseYmd = $baseLimit.ToString("yyyyMMdd") }
+$baseDate = [DateTime]::ParseExact($baseYmd, "yyyyMMdd", [System.Globalization.CultureInfo]::InvariantCulture)
+$lastTradingDateStr = $baseDate.ToString("MM월 dd일")
 
 $fCash = "{0:N0}" -f $cash
 $fCash = "{0:N0}" -f $cash
@@ -326,7 +381,7 @@ elseif ($cashNeedAmt -lt 0) { $totalSellAmt += [math]::Abs($cashNeedAmt) }
 
 $template = $template -replace '\{\{REPORT_TITLE\}\}', 'IRP 일일 포트폴리오 마감 리포트'
 $template = $template -replace '\{\{COMPARE_LABEL\}\}', '전일'
-$baseDateStr = (Get-Date).ToString("MM월 dd일")
+$baseDateStr = $baseDate.ToString("MM월 dd일")
 $template = $template -replace '\{\{COMPARE_DATE\}\}', $baseDateStr
 $template = $template -replace '\{\{ASSET_ROWS\}\}', $assetRows
 $template = $template -replace '\{\{ASSET_TOTAL_ROW\}\}', $assetTotalRow
@@ -344,15 +399,10 @@ $step4 = ""
 
 foreach ($item in $config.portfolio.holdings) {
     if ($item.ticker -eq "-" -or $item.ticker -eq "") { continue }
-    $url = "https://polling.finance.naver.com/api/realtime/domestic/stock/$($item.ticker)"
-    $response = Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = "Mozilla/5.0" } -ErrorAction SilentlyContinue
+    # 위에서 구한 기준일 종가를 재사용(표와 리밸런싱 계산의 가격을 일치시킴)
     $close = 0
-    if ($null -ne $response -and $null -ne $response.datas -and $response.datas.Count -gt 0) {
-        $close = [int]($response.datas[0].closePriceRaw)
-    } else {
-        $close = 0
-    }
-    
+    if ($closeDict.ContainsKey($item.ticker)) { $close = $closeDict[$item.ticker] }
+
     $evalVal = $close * $item.shares
     $weight = 0; if ($totalEval -gt 0) { $weight = [math]::Round(($evalVal / $totalEval) * 100, 1) }
     $targetAmt = $totalEval * ($item.target_weight / 100)
@@ -398,7 +448,7 @@ foreach ($item in $config.portfolio.holdings) {
 $totalNeedStr = "<span style='color:red;'>매수: $("{0:N0}" -f $totalBuyAmt)</span> <span style='color:#ccc;'>|</span> <span style='color:blue;'>매도(활용): $("{0:N0}" -f $totalSellAmt)</span>"
 $template = $template -replace '\{\{TOTAL_NEED_STR\}\}', $totalNeedStr
 
-$today = (Get-Date).ToString("yyyy년 MM월 dd일")
+$today = $baseDate.ToString("yyyy년 MM월 dd일")
 $signHTMLTotal = "-"; $colorTotal = "black"
 if ($totalChange -gt 0) { $signHTMLTotal = "&#9650;"; $colorTotal = "red" }
 elseif ($totalChange -lt 0) { $signHTMLTotal = "&#9660;"; $colorTotal = "blue" }
@@ -443,9 +493,15 @@ $previewPath = Join-Path $scriptDir "..\resources\preview.html"
 $enc = New-Object System.Text.UTF8Encoding $true
 [System.IO.File]::WriteAllText($previewPath, $template, $enc)
 
+# 검증용: REPORT_DRY_RUN=1 이면 preview.html만 만들고 로그 기록·메일 발송은 하지 않는다
+if ($env:REPORT_DRY_RUN -eq "1") {
+    Write-Host "DRY RUN: log/email skipped (base date $($baseDate.ToString('yyyy-MM-dd')))"
+    exit
+}
+
 # Save daily portfolio status to JSON Lines history file
 $historyPath = Join-Path $scriptDir "..\portfolio_daily_log.jsonl"
-$historyDate = (Get-Date).ToString("yyyy-MM-dd")
+$historyDate = $baseDate.ToString("yyyy-MM-dd")
 $logRecord = @{
     date = $historyDate
     summary = @{
@@ -482,7 +538,7 @@ $smtp.EnableSsl = $true
 $smtp.Credentials = New-Object System.Net.NetworkCredential($sender, $password)
 
 $msg = New-Object System.Net.Mail.MailMessage($sender, $receiver)
-$dateStr = (Get-Date).ToString("yyyy-MM-dd")
+$dateStr = $baseDate.ToString("yyyy-MM-dd")
     $msg.Subject = "[자동보고] IRP 포트폴리오 일일 마감 리포트 ($dateStr)"
 $msg.IsBodyHtml = $true
 $msg.Body = $template
