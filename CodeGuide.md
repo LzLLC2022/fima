@@ -1,11 +1,14 @@
 # CodeGuide - fima (FiMa-Inv 투자 관리)
 
+> **최종 갱신: 2026-12-17** — 메뉴 개편 1~3단계(8개 탭, 점검 알림, 성과·배당·연금·리밸런싱 개편) 반영.
+> 개편 계획은 [docs/fima_메뉴개편_상세기획서.md](docs/fima_메뉴개편_상세기획서.md), 날짜별 작업 기록은 [docs/work-history/](docs/work-history/)에 있습니다.
+
 > 2026-05-26 변경: bookkeeping 백엔드가 [bookkeeping 저장소](https://github.com/LzLLC2022/bookkeeping)로 분리되었습니다.
-> fima의 `app/api/bookkeeping/route.ts`와 `lib/bookkeeping.ts`는 더 이상 운영에 쓰이지 않으며, 안정화 후 삭제 예정입니다. 본 가이드의 bookkeeping 관련 섹션은 참고용으로 남겨두지만 신규 작업은 모두 bookkeeping 저장소에서 진행합니다.
+> fima의 `app/api/bookkeeping/route.ts`와 `lib/bookkeeping.ts`는 더 이상 운영에 쓰이지 않으며, 안정화 후 삭제 예정입니다.
 
 > 초급 개발자(담당자) 기준 코드 리딩 & 수정 가이드.
-> 모든 코드 참조는 `파일명:라인` 형태로 표기합니다.
-> README([README.md:1-528](README.md#L1-L528))도 함께 참고하세요. 본 가이드는 코드 라인 단위 안내에 집중합니다.
+> `lib/`·`app/api/` 코드는 `파일명:라인` 또는 함수 이름으로, `public/fima.html`(약 1만 5천 줄)은 줄 번호가 자주 바뀌므로 **함수 이름**으로 안내합니다.
+> 설치·운영 설정은 [README.md](README.md)를 함께 참고하세요.
 
 ---
 
@@ -13,21 +16,29 @@
 
 **FiMa-Inv (`fima.lim.kr`)** — 개인 투자 포트폴리오 관리 웹앱.
 
-- 프론트엔드는 **`public/fima.html`** 단일 페이지(SPA, 약 298KB).
-- 백엔드는 **Next.js App Router의 API 라우트 26개** — Google Sheets를 DB처럼 사용.
+- 프론트엔드는 **`public/fima.html`** 단일 페이지(SPA, 약 810KB / 1만 5천 줄). 빌드 없이 정적 서빙.
+- 백엔드는 **Next.js App Router의 API 라우트 43개** — Google Sheets를 DB처럼 사용.
 - 가족/팀 등 **여러 사용자가 각자 Spreadsheet**를 가지고 하나의 앱을 공유 (`OWNER_CONFIG`).
-- **이메일 일일 리포트** (GitHub Actions + Resend).
-- ~~같은 백엔드가 `book.lim.kr` (bookkeeping 저장소)의 복식장부 API도 제공~~ → **2026-05-26부터 분리됨.** bookkeeping은 자체 저장소의 `/api/bookkeeping`을 사용. fima의 `app/api/bookkeeping` 코드는 deprecated, 안정화 후 삭제 예정.
+- 정기 작업은 **GitHub Actions cron**: 이메일 일일 리포트, 텔레그램 변동 알림·보유 현황, 일별 평가액 미리 계산 등.
 
-### 6개 탭 (`public/fima.html`)
-| 탭 | 기능 |
-|---|---|
-| 현황 | 자산별 평가금액·손익·수익률, Region 그룹핑 |
-| 거래 조회 | 기간·계좌·티커 필터, 행 클릭 → 상세조회 모달(KRW 환산), 결과 화면에서 거래입력 팝업 호출(저장 후 자동 새로고침), 수정/삭제, CSV |
-| 리포트 | YTD/MTD/Daily 손익, 월별 수익률 차트, 배당 |
-| 리밸런싱 | 목표 비중 → 매수/매도 수량 자동 |
-| 관심종목 | WatchList 시트 기반 실시간 시세 |
-| 거래 입력 | Buy/Sell/Deposit/Dividend 등 |
+### 8개 탭 (새 화면, 기본값)
+
+| 탭 | 답하는 질문 | 주요 API |
+|---|---|---|
+| 홈 | 지금 자산은 얼마이고, 점검할 일이 있나 | `/api/alerts`, `/api/lab-assets`, `/api/market-indices` |
+| 포트폴리오 | 무엇을 얼마나 갖고 있고, 각각 얼마를 벌었나 | `/api/portfolio`, `/api/holdings-extras`, `/api/holdings` |
+| 성과 | 기간별 수익률과 무엇이 수익을 만들었나 | `/api/performance` |
+| 배당·연금 | 배당을 얼마나 받았고 받을 것인가, 연금은 충분한가 | `/api/dividends`, `/api/pension-settings`, `/api/portfolio-analysis` |
+| 리밸런싱 | 목표 비중에 맞추려면 무엇을 몇 주 사고팔아야 하나 | `/api/rebalancing`, `/api/rebalancing/targets`, `/api/rebalancing/save` |
+| 관심종목 | 관심 종목이 살 만한 가격에 왔나 | `/api/watchlist`, `/api/watchlist/save` |
+| 시장 | 지수·환율·공포탐욕·13F | `/api/market-indices`, `/api/market-index`, `/api/fear-and-greed`, `/api/gurus` |
+| 거래 | 거래 조회와 입력 | `/api/query`, `/api/transactions`, `/api/update-transaction`, `/api/delete-transaction`, `/api/foreign-buy` |
+
+### 새 화면(v2)과 기존 화면
+
+- 기본은 새 화면(`body.fima-v2`). 주소에 `?v2=0`을 붙이면 기존 화면(조회/입력관리 2단 메뉴, 현황·리포트 탭)으로, `?v2=1`이면 새 화면으로 돌아감(`localStorage.fimaV2`).
+- 새 화면은 **기존 블록을 시작할 때 DOM에서 옮겨 붙이는 방식**(`applyV2Layout()`)이라 기존 화면 코드가 그대로 남아 있습니다. 새 화면 전용 요소는 `.v2-only` 클래스(기존 화면에서 숨김).
+- 기존 화면 코드는 새 화면을 한동안 쓴 뒤 정리 예정(정리 시 예전 탭 이름 링크를 새 탭으로 연결).
 
 ---
 
@@ -35,48 +46,46 @@
 
 | 항목 | 버전 / 사용 |
 |---|---|
-| Next.js | **14.2.3** (App Router) — [package.json:11](package.json#L11) |
-| React | **18.x** |
-| TypeScript | **5.x**, `strict: true` — [tsconfig.json:6](tsconfig.json#L6) |
-| Google Sheets API | `googleapis` v144 — [package.json:14](package.json#L14) |
-| 외부 시세 API | Yahoo Finance + Naver 금융 (서버에서 fetch, 키 불필요) |
-| 이메일 발송 | Resend API |
+| Next.js | **14.2.3** (App Router) — [package.json](package.json) |
+| React | **18.x** (UI는 거의 쓰지 않음 — 모든 화면은 정적 HTML) |
+| TypeScript | **5.x**, `strict: true` — [tsconfig.json](tsconfig.json) |
+| Google Sheets API | `googleapis` |
+| 외부 시세 | Yahoo Finance(차트 API) + Naver 금융(한국 채권·일부 시세), 키 불필요 |
+| 기타 외부 | CNN 공포·탐욕 지수, 13f.info(대가의 포트폴리오) |
+| 이메일 / 메신저 | Resend API / Telegram Bot API |
 | 스케줄링 | GitHub Actions (cron) |
-| 상태 관리 | 브라우저 sessionStorage |
-| 모듈 alias | `@/*` → 프로젝트 루트 — [tsconfig.json:16](tsconfig.json#L16) |
-| 빌드 | `next build` (Vercel 자동) |
+| 상태 관리 | 브라우저 sessionStorage(로그인), localStorage(화면 선택값). **사용자 설정은 Master 시트** |
+| 모듈 alias | `@/*` → 프로젝트 루트 |
+| 빌드 / 배포 | `next build` / Vercel(main 브랜치 push 시 자동) |
 
 ---
 
 ## 3. 아키텍처 한눈에 보기
 
 ```
-[브라우저] public/fima.html (SPA)
-      │
+[브라우저] public/fima.html (SPA, 8개 탭)
       │  fetch('/api/...')
       ▼
-[Next.js Server (Vercel)] app/api/*/route.ts (26개 라우트)
-      │
-      ├── lib/config.ts        (OWNER_CONFIG: 이름 → Spreadsheet ID)
-      ├── lib/sheets.ts        (Sheets API CRUD 헬퍼)
-      ├── lib/stock.ts         (Yahoo / Naver 시세·환율)
-      └── lib/bookkeeping.ts   (복식장부 도메인 — deprecated, 분리됨)
-      │
+[Next.js Server (Vercel)] app/api/*/route.ts (43개)
+      ├── lib/config.ts           OWNER_CONFIG: 이름 → Spreadsheet ID
+      ├── lib/sheets.ts           Sheets API CRUD 헬퍼
+      ├── lib/stock.ts            시세·환율·배당(Yahoo/Naver) — 오래된 공용 함수
+      ├── lib/quotes.ts           가벼운 Yahoo 시세·배당 이력(알림·보유표·캘린더 공용)
+      ├── lib/performance*.ts     일별 평가액·TWR·XIRR·MDD, _PerfDaily 저장
+      ├── lib/alerts.ts           '점검 필요' 규칙 엔진(순수 함수)
+      ├── lib/dividendCalendar.ts 배당 일정 추정(순수 함수)
+      └── lib/{holdings,targets,watchlist,alertSettings,pensionSettings}.ts  시트별 읽기·쓰기
       ▼
-[Google Sheets] (오너별 개별 스프레드시트)
-      ├── Ledger  (거래 원장)
-      ├── Master  (계좌·지역·통화·PIN·Email 메타)
-      ├── WatchList
-      ├── 거래 / 분개 / 계정과목 / 고정자산   ← 복식장부용 (2026-05-26부터 bookkeeping 저장소가 직접 접근)
-      └── ...
+[Google Sheets] (오너별 개별 스프레드시트 — 6-1 표 참고)
+
+[GitHub Actions cron] → Bearer REPORT_SECRET으로 /api/report/email, /api/watchlist/alert,
+                        /api/holdings-report, /api/performance/precompute 호출
 ```
 
 데이터 흐름의 특징:
-- **모든 라우트는 stateless** — sessionStorage의 owner명을 매 요청마다 보내고, 서버는 `getOwnerSheetId(owner)`로 Sheet ID를 조회.
-- 인증은 PIN 검증만. JWT/세션 쿠키 없음.
-- 외부 시세는 Vercel 함수에서 직접 호출 (CORS 우회 + 캐싱 잠재 가능).
-
-배포: Vercel. `main` 브랜치 push → 자동 빌드/배포 → `fima.lim.kr`.
+- **모든 라우트는 stateless** — 프론트가 owner명을 매 요청마다 보내고, 서버는 `getOwnerSheetId(owner)`로 Sheet ID를 조회.
+- 인증은 PIN 검증만. JWT/세션 쿠키 없음. cron용 라우트만 `Authorization: Bearer <REPORT_SECRET>`.
+- 새 시트(Holdings, Targets, LabAssets, Favorate, _PerfDaily, _AlertState)는 **처음 저장할 때 자동 생성**, Master·Favorate의 새 열은 **헤더가 없으면 끝에 추가**합니다. 사용자가 시트를 미리 만들 필요 없음.
 
 ---
 
@@ -85,238 +94,163 @@
 ```
 fima/
 ├── app/
-│   ├── layout.tsx              ( 9줄) HTML 루트 (한국어 lang)
-│   ├── page.tsx                ( 6줄) "/" → "/fima.html" 리다이렉트
-│   └── api/                    26개 라우트 (모두 route.ts)
-│       ├── auth/route.ts                (76줄) ★ 로그인 (GET owner 목록 / POST PIN 검증)
-│       ├── auth/change-email/route.ts   (124줄) 이메일 조회/변경
-│       ├── auth/change-pin/route.ts     ( 91줄) PIN 변경
-│       ├── auth/change-telegram/route.ts (~190줄) ★ 텔레그램 설정 GET/POST — chat_id/recv/upPct/downPct, 헤더 자동 생성
-│       ├── account-owners/route.ts      ( 38줄) Ledger 기반 투자 AccountOwner 목록
-│       ├── master/route.ts              ( 49줄) Master 시트 조회 (계좌·지역·통화)
-│       ├── owner-sheet/route.ts         ( 16줄) Owner → SheetId 조회 (디버그용)
-│       ├── ticker-data/route.ts         ( 33줄) 종목 정보
-│       ├── ticker-name/route.ts         ( 12줄) 종목명만 빠르게
-│       ├── ledger-tickers/route.ts      ( 59줄) Ledger의 실거래 종목 (필터)
-│       ├── query/route.ts               ( 87줄) 거래 조회 (필터 + 정렬)
-│       ├── transactions/route.ts        ( 53줄) ★ 거래 입력 (Account Owner 빈값 400 차단)
-│       ├── update-transaction/route.ts  ( 51줄) 거래 수정 (Account Owner 빈값 400 차단)
-│       ├── delete-transaction/route.ts  ( 19줄) 거래 삭제
-│       ├── foreign-buy/route.ts         ( 81줄) 해외 매수 + 환전 자동 (Account Owner 빈값 400 차단)
-│       ├── purchase/route.ts            ( 83줄) Sell 시 매입원가 자동 계산
-│       ├── portfolio/route.ts           (459줄) ★ 현황 계산 (평가금액·손익·Region 그룹)
-│       ├── portfolio-analysis/route.ts  (797줄) ★★ 리포트 계산 (YTD/MTD/Daily, 차트)
-│       ├── rebalancing/route.ts         ( 97줄) 리밸런싱 시뮬레이션
-│       ├── rebalancing/save/route.ts    (132줄) 목표 비중 저장
-│       ├── watchlist/route.ts           ( 79줄) WatchList 조회
-│       ├── watchlist/save/route.ts      (120줄) WatchList 수정
-│       ├── watchlist/alert/route.ts     ( ~110줄) ★ 관심종목 변동 알림 (텔레그램) — 매시 정각 cron
-│       ├── telegram/webhook/route.ts    ( ~75줄) 텔레그램 봇 webhook — /start /myid 시 본인 chat_id 자동 안내
-│       ├── holdings-report/route.ts     (~180줄) ★ 보유종목 현황 텔레그램 발송 (화-토 07:00 KST cron) — portfolio API self-fetch
-│       ├── stock-info/route.ts          (310줄) ★ 시세/환율/52주/배당 통합
-│       ├── bond-info/route.ts           (174줄) 채권 정보 (Naver)
-│       ├── cash-debug/route.ts          (102줄) 현금 잔액 디버깅
-│       ├── bookkeeping/route.ts         (276줄) ⚠️ deprecated — bookkeeping 저장소로 이전됨 (2026-05-26)
-│       └── report/email/route.ts        (819줄) ★★ 일일 이메일 리포트
-├── lib/
-│   ├── config.ts               ( 92줄) ★ OWNER_CONFIG, 시트명
-│   ├── sheets.ts               (302줄) Google Sheets API 래퍼
-│   ├── stock.ts                (~1100줄) ★ Yahoo/Naver 시세·환율 (42KB)
-│   ├── telegram.ts             (  ~90줄) Telegram Bot API 발송 헬퍼 (Master 시트 Telegram 컬럼에서 chat_id 조회)
-│   ├── positions.ts            (  ~80줄) Ledger 누적으로 보유 종목 추출 (alert route 에서 사용)
-│   ├── alertState.ts           (  ~75줄) 변동 알림 '직전 변동률' 상태 저장 (_AlertState 탭 read/write)
-│   └── bookkeeping.ts          (~1100줄) ⚠️ deprecated — bookkeeping 저장소로 이전됨 (2026-05-26)
+│   ├── layout.tsx / page.tsx          "/" → "/fima.html" 리다이렉트
+│   └── api/                           43개 라우트 (모두 route.ts)
+│       ├── auth/route.ts                   ★ 로그인 (GET owner 목록 / POST PIN 검증)
+│       ├── auth/change-pin|change-email|change-telegram/   PIN·이메일·텔레그램 설정
+│       ├── account-owners/ master/ owner-sheet/            메타 조회
+│       ├── alert-settings/            점검 알림 기준값 읽기·저장 (Master 끝 열)
+│       ├── pension-settings/          연금 정보·로드맵 가정값·배당 목표 (Master 끝 열)
+│       ├── holdings/                  Holdings 시트(자산군·전략 태그·목표가·손절가·메모)
+│       ├── alerts/                    ★ 홈 '점검 필요'와 요약 숫자
+│       ├── portfolio/                 ★ 보유 현황 계산 (평가금액·손익·총수익·기여도)
+│       ├── holdings-extras/           보유표 보조 정보 (연초 기준가·52주·다음 배당락) — 시트 접근 없음
+│       ├── portfolio-analysis/        ★★ 기존 리포트 계산 (월별·배당·해외 세금, 연금 카드에서도 사용)
+│       ├── performance/               ★ 기간 수익률·지수 비교·월별 분해·종목별 기여
+│       ├── performance/precompute/    일별 평가액 미리 계산 (cron, KST 06:30)
+│       ├── dividends/                 ★ 배당 요약·예상 연배당·배당 캘린더·배당의 질
+│       ├── rebalancing/               리밸런싱 자료 (종목 목표·보유·자산군)
+│       ├── rebalancing/save/          종목 목표 저장 (Rebalancing 시트)
+│       ├── rebalancing/targets/       자산군 목표·밴드 (Targets 시트)
+│       ├── watchlist/                 관심종목 시세·52주·TTM 배당률
+│       ├── watchlist/save/            관심종목 추가·삭제·매수 희망가·메모
+│       ├── watchlist/alert/           ★ 변동·매수 희망가 알림 (텔레그램, 매시 cron)
+│       ├── holdings-report/           보유 현황 텔레그램 (화–토 07:00 cron, 머리에 점검 필요 N건)
+│       ├── report/email/              ★★ 일일 이메일 리포트
+│       ├── telegram/webhook/          봇 /start·/myid → chat_id 안내
+│       ├── query/ transactions/ update-transaction/ delete-transaction/
+│       ├── foreign-buy/ purchase/     거래 조회·입력·수정·삭제, 해외 매수 환전, 매입원가
+│       ├── stock-info/ bond-info/ ticker-data/ ticker-name/ ledger-tickers/   종목·시세
+│       ├── market-indices/ market-index/ fear-and-greed/ gurus/               시장 탭
+│       ├── lab-assets/                자산 현황(부동산·부채 등, LabAssets 시트)
+│       ├── portfolio-chart/           (현재 화면에서 호출하지 않음)
+│       ├── cash-debug/                현금 잔액 디버그
+│       └── bookkeeping/               ⚠️ deprecated (bookkeeping 저장소로 이전)
+├── lib/                               (5-1 표 참고)
 ├── public/
-│   ├── fima.html               (298KB) ★★ 프론트엔드 SPA 단일 파일
-│   ├── help.html               ( 32KB)  도움말
-│   └── favicon.ico
-├── data/
-│   └── Eric_FiMa_Ledger.csv    (20KB)  샘플 데이터
-├── .github/workflows/
-│   └── daily-report.yml        ( 41줄) 매일 08:00 KST 이메일 발송 (화~토)
-├── .env.example                ( 20줄) 환경변수 템플릿
-├── next.config.mjs             (  5줄) Next 설정 (빈 객체 — 기본값 사용)
-├── tsconfig.json               ( 20줄)
-└── package.json                ( 23줄)
+│   ├── fima.html                      ★★ 프론트엔드 SPA
+│   ├── help.html                      화면구성안내 (8개 탭 기준)
+│   └── data/                          ETF 과세표준 기준 데이터 (update-tax-base가 갱신)
+├── docs/                              메뉴 개편 기획서, 작업 히스토리
+├── scripts/                           scrape_tax_base.js 등 보조 스크립트
+├── pension/                           IRP 리포트(Python) — irp-* 워크플로가 실행, pension/README.md 참고
+├── .github/workflows/                 8개 (8장 표 참고)
+└── .env.example                       환경변수 템플릿
 ```
 
 ---
 
 ## 5. 파일별 상세 가이드
 
-### 5-1. `lib/config.ts` (92줄) — ★ 모든 작업의 출발점
+### 5-1. `lib/` 한눈에
 
-| 위치 | 내용 |
+| 파일 | 줄 | 역할 / 주요 함수 |
+|---|---|---|
+| `config.ts` | 93 | ★ `OWNER_CONFIG`, `getOwnerSheetId(owner)`, 시트명 상수(`LEDGER_SHEET_NAME`, `MASTER_SHEET_NAME`, `LAB_ASSETS_SHEET_NAME`) |
+| `sheets.ts` | 252 | `getSheets`, `getSheetValues`, `appendRow`, `updateRow`, `batchUpdateCells`, `deleteRow`, `bulkDeleteRows` — `sheetRowNumber`는 1-based(헤더 포함) |
+| `stock.ts` | 1038 | `getStockPrice(ticker, date?)`, `getExchangeRate(currency, date?)`, `get52WeekHighLow`, `getTTMDividendWithTaxBase`, `getAnnualDividendPerShare`, `getMonthlyDivPerShare`, `getNaverBondInfo`, `BOND_META` |
+| `quotes.ts` | 102 | 가벼운 Yahoo 호출: `fetchQuote`/`quoteForTicker`(현재가·52주), `fetchYtdQuote`(전년 마지막 종가), `fetchDivDates`, `fetchDivEvents`(2년 배당 이력), `isBondISIN`, `kstToday` |
+| `yahooDate.ts` | 19 | 야후 봉 날짜를 거래소 현지 날짜로 변환(UTC로 읽으면 한 달·하루 밀림) |
+| `positions.ts` | 82 | `getOwnedPositions(sheetId)` — Ledger 누적 보유 종목(알림용 경량 계산) |
+| `assetClass.ts` | 45 | `ASSET_CLASSES`(현금·성장주·지수·인컴·커버드콜·채권), `defaultAssetClass(name, ticker, assetType)` 이름·티커 기반 기본 분류 |
+| `holdings.ts` | 88 | Holdings 시트 `readHoldings`, `writeHoldings`, `resolveAssetClass`(시트 값 → 없으면 기본 분류) |
+| `alertSettings.ts` | 105 | Master 끝 열 기준값 `readAlertSettings`/`writeAlertSettings`, `DEFAULT_ALERT_SETTINGS` |
+| `alerts.ts` | 207 | ★ `evaluateAlerts(...)` 규칙 엔진(순수 함수), `dayChange`, `SEVERITY_ORDER` |
+| `exDividend.ts` | 42 | `estimateNextExDiv` — 지난 배당락 간격 중앙값으로 다음 배당락 추정, `businessDaysBetween` |
+| `alertState.ts` | 74 | `_AlertState` 탭 — 변동 알림 중복 억제, 매수 희망가 알림 1회(`BUY:티커`) |
+| `telegram.ts` | 128 | `getOwnerTelegramSettings`, `sendTelegram` |
+| `watchlist.ts` | 98 | Favorate 시트 `readFavorites`, `buyPriceByTicker`, `updateFavoriteAttrs`(BuyPrice·Memo) |
+| `performance.ts` | 511 | ★ `buildDailySeries`(일별 평가액), `periodTWR`, `periodXIRR`, `periodMDD`, `standardPeriods`, `BENCHMARKS`, `fetchYahooDaily`/`fetchNaverDaily` |
+| `performanceStore.ts` | 175 | `_PerfDaily` 탭 `readPerfStore`/`writePerfStore`, `isFresh`, `computeSeries`, `computeBreakdown` |
+| `dividendCalendar.ts` | 72 | `projectDividends(events, today, opts)` — 다음 배당락·지급일·금액 추정(순수 함수) |
+| `pensionSettings.ts` | 109 | Master 끝 열 연금·배당 목표 `readPensionSettings`/`writePensionSettings`(보낸 칸만 저장) |
+| `targets.ts` | 108 | Targets 시트 `readTargets`, `parseTargetsInput`(목표 0–100, 밴드 0.5–50, 합계 ≤ 100), `writeTargets`, `DEFAULT_BAND_PCT = 5` |
+| `etf_dividend.ts` | 90 | 일부 국내 ETF 운용사 ID 매핑(배당 조회용) |
+| `bookkeeping.ts` | 1105 | ⚠️ deprecated — bookkeeping 저장소로 이전됨 |
+
+> `stock.ts`와 `quotes.ts`가 겹쳐 보이지만, `stock.ts`는 기존 화면·리포트가 쓰는 무거운 함수(네이버·기준일 종가·환율 포함), `quotes.ts`는 2단계 이후 새 기능이 쓰는 가벼운 야후 호출입니다. 새 기능은 `quotes.ts`를 쓰세요.
+
+### 5-2. API 라우트 — 2단계 이후 추가·변경된 것
+
+| 라우트 | 요청 → 응답 요약 |
 |---|---|
-| [lib/config.ts:28-29](lib/config.ts#L28-L29) | `LEDGER_SHEET_NAME`, `MASTER_SHEET_NAME` 상수 |
-| [lib/config.ts:32-34](lib/config.ts#L32-L34) | `OwnerConfig` interface — `{ sheetId: string }` |
-| [lib/config.ts:36-55](lib/config.ts#L36-L55) | **`OWNER_CONFIG`** — 사용자 → 환경변수 매핑 (Sample/Lz/Forest/Jenny/Jack/Eric) |
-| [lib/config.ts:58-62](lib/config.ts#L58-L62) | **`getOwnerSheetId(owner)`** — 등록 안 된 owner면 throw |
-| [lib/config.ts:65-93](lib/config.ts#L65-L93) | 주석으로 Ledger / Master 시트 컬럼 문서화 |
+| `POST /api/alerts` | `{owner, accountOwner?, account?}` → `alerts[]`(심각도 순), 홈 요약(금융자산·오늘 변동·총수익·자산군 배분) |
+| `GET/POST /api/alert-settings` | Master의 `TargetCashPct`·`CashBandPct`·`CashMaxPct`·`ConcentrationPct`·`DriftBandPct` |
+| `GET/POST /api/holdings` | Holdings 시트 `Ticker·Name·AssetClass·StrategyTag·TargetPrice·StopPrice·Memo` |
+| `POST /api/holdings-extras` | `{tickers[]}` → 종목별 `price, ytdBase, high52, low52, exDiv` (최대 200개) |
+| `POST /api/portfolio` | 종목별 `assetClass`, 목표가·손절가·메모, `totalReturnKRW/Pct`, `contribution`, 첫 매수일 추가 |
+| `POST /api/performance` | 기간별 TWR·XIRR·MDD·지수 대비, `monthly`(flow·div·change), `daily`·`benchDaily`, `contrib` 모드(종목별 기여) |
+| `POST /api/performance/precompute` | cron 전용. 모든 Owner의 일별 평가액을 `_PerfDaily`에 저장 |
+| `POST /api/dividends` | 받은 배당 요약(`thisYearGross`, `last12*`), `expectedAnnualKRW`, `calendar`, `quality`, `payUntil` |
+| `GET/POST /api/pension-settings` | Master의 `NpsStartYear`·`NpsStartMonth`·`NpsMonthlyAmt`·`NpsInflationPct`·`PensionTargetMonthly`·`PensionDivGrowthPct`·`PensionAnnualContrib`·`PensionWithdrawYear`·`PensionInflationPct`·`DivTargetMonthly` |
+| `POST /api/rebalancing` | 각 종목에 `assetClass` 추가 (CASH → 현금) |
+| `GET/POST /api/rebalancing/targets` | 자산군 목표·밴드, `action:'save'` |
+| `POST /api/watchlist` | 각 종목에 `buyPrice`, `memo`, `ttmDiv`(최근 12개월 주당 배당), `divYield`(%) |
+| `POST /api/watchlist/save` | `updateItems`로 매수 희망가·메모 저장 |
 
-> **수정 시 주의:** PIN은 이제 env 아닌 **각 스프레드시트 Master 시트의 `Pin` 컬럼**에서 관리됨 ([config.ts:22-23](lib/config.ts#L22-L23) 주석). README의 일부 옛 설명과 차이 — config.ts가 진실의 원천.
+기존 라우트(인증·거래 CRUD·`portfolio-analysis`·`report/email` 등)의 역할은 4장 표와 같습니다.
 
-### 5-2. `lib/sheets.ts` (302줄) — Google Sheets API 헬퍼
+### 5-3. `public/fima.html` 구조
 
-| 함수 | 라인 | 역할 |
-|---|---|---|
-| `getSheets()` | [lib/sheets.ts:63-98](lib/sheets.ts#L63-L98) | google.auth.JWT 인증 + sheets v4 클라이언트 반환 (서비스 계정 키 사용) |
-| `getSheetValues(spreadsheetId, sheetName)` | [lib/sheets.ts:100-121](lib/sheets.ts#L100-L121) | 시트 전체 셀 값을 `any[][]`로 |
-| `appendRow(spreadsheetId, sheetName, values)` | [lib/sheets.ts:122-159](lib/sheets.ts#L122-L159) | 한 행 추가 |
-| `updateRow(spreadsheetId, sheetName, sheetRowNumber, values)` | [lib/sheets.ts:160-182](lib/sheets.ts#L160-L182) | 특정 행 덮어쓰기 |
-| `batchUpdateCells(...)` | [lib/sheets.ts:183-208](lib/sheets.ts#L183-L208) | 여러 셀 일괄 갱신 |
-| `deleteRow(spreadsheetId, sheetName, sheetRowNumber)` | [lib/sheets.ts:209-226](lib/sheets.ts#L209-L226) | 행 삭제 |
-| `bulkDeleteRows(...)` | [lib/sheets.ts:227-302](lib/sheets.ts#L227-L302) | 여러 행 한 번에 삭제 |
+순수 HTML + 내장 JS, 빌드 없이 정적 서빙. 함수는 대부분 최상위 선언이라 `window.X = function(){...}`로 감싸 기능을 덧붙이는 패턴을 씁니다.
 
-> **`sheetRowNumber`** 는 1-based + 헤더 포함이라는 점 주의. 데이터 첫 행이 시트 2행에 해당.
+| 영역 | 주요 함수 / 요소 |
+|---|---|
+| 새 화면 전환 | `?v2` 처리(`localStorage.fimaV2`), `applyV2Layout()` — 블록을 시장·배당·연금·거래 탭으로 옮김, `switchTab(tab)` 감싸기(맨 마지막 감싸기에서 탭별 로딩) |
+| 홈 | `loadHome`, `renderHome`, `homeAlertGo`/`homeAlertHide`(7일 숨김), `loadHomeMarketLine` |
+| 포트폴리오 | `#pfxCard`, `pfx*` 함수(통합 보유표·묶음·정렬·필터·행 펼침), `openHoldingsModal`(자산군 분류) |
+| 성과 | `pv2Load`, `pv2SetPeriod`, `pv2Render`, `pv2RenderChart`, `pv2RenderFlow`, `pv2LoadContrib` |
+| 배당·연금 | `incLoad`, `incRender`, `incSetTarget`, `incToggleMonth`, `pensionSrvLoad`/`pensionSrvSave` |
+| 리밸런싱 | `rbx*` — `rbxLoadTargets`, `rbxRender`(①~③), `rbxRenderOrders`(④ 주문 목록) |
+| 관심종목 | `loadWatchlistData`, `renderWatchlist`, `wlBuyCell`, `openWlEdit`/`saveWlEdit` |
+| 계좌 선택 | 홈 `#homeFilter`, 성과 `#perfFilter`, 배당 `#incFilter` — `v2SetPfAccount(v)`가 성과·배당 두 탭을 함께 바꿈 |
 
-### 5-3. `lib/stock.ts` (~1100줄) — 시세·환율
-
-핵심 함수 (모두 async, fetch + HTML 파싱):
-
-| 함수 | 라인 | 역할 |
-|---|---|---|
-| `isKoreanCode(code)` | [lib/stock.ts:70](lib/stock.ts#L70) | 한국 종목 판정 (6자리 숫자) |
-| `BOND_META` 상수 | [lib/stock.ts:103](lib/stock.ts#L103) | 채권 메타 (쿠폰·만기) 하드코딩 |
-| `getNaverBondInfo(isin)` | [lib/stock.ts:377](lib/stock.ts#L377) | Naver 금융에서 채권 시세 |
-| `getStockInfo(code, item?)` | [lib/stock.ts:538](lib/stock.ts#L538) | 종목 일반 정보 |
-| **`get52WeekHighLow(ticker)`** | [lib/stock.ts:563](lib/stock.ts#L563) | 52주 최고/최저 |
-| `getAnnualDividendPerShare(ticker)` | [lib/stock.ts:607](lib/stock.ts#L607) | 연배당 |
-| `getMostRecentDividend(ticker)` | [lib/stock.ts:663](lib/stock.ts#L663) | 최근 배당 |
-| `getMonthlyDivPerShare(ticker)` | [lib/stock.ts:715](lib/stock.ts#L715) | 월별 배당 (YYYY-MM 키) |
-| **`getStockPrice(ticker, date?)`** | [lib/stock.ts:796](lib/stock.ts#L796) | **현재가 또는 기준일 종가 (한국→Naver, 그 외→Yahoo)** |
-| **`getExchangeRate(currency, date?)`** | [lib/stock.ts:941](lib/stock.ts#L941) | **환율 (KRW 기준)** |
-
-> 외부 의존성이 강한 영역. Yahoo Finance가 API 응답 형식을 바꾸면 파싱 함수도 같이 바꿔야 함. **회귀 테스트가 가장 까다로운 부분.**
-
-### 5-4. `lib/bookkeeping.ts` (~1100줄) — 복식장부 도메인 ⚠️ Deprecated
-
-> **2026-05-26 분리됨.** 이 파일은 bookkeeping 저장소의 [`lib/bookkeeping.ts`](../bookkeeping/lib/bookkeeping.ts)로 이전되었고, fima 측 파일은 더 이상 운영에 쓰이지 않습니다. 안정화 후 삭제 예정.
-> 아래 함수 표는 두 저장소가 동일한 시그니처를 공유하므로 참고용으로 보존합니다.
-
-`book.lim.kr` 프론트엔드가 호출했던 백엔드 로직. **bookkeeping 저장소의 `Code.gs`와 1:1 매핑**되는 함수들:
-
-| 함수 | 라인 | 역할 |
-|---|---|---|
-| `BOOK_SHEETS` 상수 | [lib/bookkeeping.ts:56](lib/bookkeeping.ts#L56) | 시트명: TRANSACTION/ENTRY/ACCOUNT/LEDGER/ASSET |
-| `cleanFsName(v)` | [lib/bookkeeping.ts:82](lib/bookkeeping.ts#L82) | "(1)당좌자산" → "당좌자산" |
-| `cleanCategory(v)` | [lib/bookkeeping.ts:96](lib/bookkeeping.ts#L96) | 분류(상) → 유동자산/자본/수익 등 정규화 |
-| `safeFormatDate(rawVal)` | [lib/bookkeeping.ts:126](lib/bookkeeping.ts#L126) | Invalid Date 방어 |
-| **`loginUser(spreadsheetId, owner, pin)`** | [lib/bookkeeping.ts:207](lib/bookkeeping.ts#L207) | 복식장부 별도 로그인 |
-| `getAccounts(spreadsheetId)` | [lib/bookkeeping.ts:282](lib/bookkeeping.ts#L282) | 계정과목 목록 |
-| `addAccount(spreadsheetId, body)` | [lib/bookkeeping.ts:306](lib/bookkeeping.ts#L306) | |
-| **`saveTransaction(...)`** | [lib/bookkeeping.ts:374](lib/bookkeeping.ts#L374) | 거래 + 분개 신규 |
-| `getTransaction / getTransactions / updateTransaction / deleteTransaction` | [lib/bookkeeping.ts:417-611](lib/bookkeeping.ts#L417-L611) | 거래 CRUD |
-| `getLedgerData(spreadsheetId, p)` | [lib/bookkeeping.ts:612](lib/bookkeeping.ts#L612) | 총계정원장 JSON |
-| **`getTrialBalance(spreadsheetId, p)`** | [lib/bookkeeping.ts:677](lib/bookkeeping.ts#L677) | 합계잔액시산표 — 계정과목(상) 기준 집계 |
-| **`carryForward(spreadsheetId, p)`** | [lib/bookkeeping.ts:784](lib/bookkeeping.ts#L784) | 전기이월 (AVS 종목별 분리 포함) |
-| 고정자산 CRUD | [lib/bookkeeping.ts:985-1100+](lib/bookkeeping.ts#L985) | getAssets/saveAsset/updateAsset/deleteAsset |
-
-> **bookkeeping 저장소의 [`CodeGuide.md`](../bookkeeping/CodeGuide.md)** 가 이 로직의 의미 단위 설명에 더 자세함.
-
-### 5-5. API 라우트별 상세
-
-#### A. 인증 / 메타 (4개)
-
-| 파일 | 라인 | 메서드 | 역할 |
-|---|---|---|---|
-| `app/api/auth/route.ts` | 76 | GET: owner 목록 / POST: PIN 검증 | 로그인 진입점. PIN은 각 owner의 Master 시트 `Pin` 컬럼에서 조회 ([auth/route.ts:41-58](app/api/auth/route.ts#L41-L58)) |
-| `app/api/auth/change-pin/route.ts` | 91 | POST | PIN 변경 (Master 시트 업데이트) |
-| `app/api/auth/change-email/route.ts` | 124 | POST | 이메일 변경 |
-| `app/api/account-owners/route.ts` | 38 | GET | Ledger의 `Account Owner` 컬럼 unique 값 |
-| `app/api/master/route.ts` | 49 | GET | Master 시트 row 전체 |
-| `app/api/owner-sheet/route.ts` | 16 | GET | Owner → SheetId (디버그) |
-
-#### B. 종목 / 시세 (4개)
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| `app/api/ticker-data/route.ts` | 33 | 종목 메타 |
-| `app/api/ticker-name/route.ts` | 12 | 종목명만 (빠른 lookup) |
-| `app/api/ledger-tickers/route.ts` | 59 | Ledger 실거래 종목 (AccountOwner 필터) |
-| **`app/api/stock-info/route.ts`** | 310 | 현재가/환율/52주/배당 통합 — lib/stock.ts 함수 묶음 |
-| `app/api/bond-info/route.ts` | 174 | 채권 (Naver) |
-
-#### C. 거래 CRUD (5개)
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| `app/api/transactions/route.ts` | 53 | POST: 거래 입력. `f.accountOwner` 공백 → 400 |
-| `app/api/update-transaction/route.ts` | 51 | POST: 수정. `f.accountOwner` 공백 → 400 |
-| `app/api/delete-transaction/route.ts` | 19 | POST/DELETE: 삭제 |
-| **`app/api/foreign-buy/route.ts`** | 81 | 해외 Buy + KRW 환전 자동 (Ledger에 2건 기록). `f.accountOwner` 공백 → 400 |
-| `app/api/purchase/route.ts` | 83 | Sell 시 매입원가 자동 계산 (FIFO 추정) |
-| `app/api/query/route.ts` | 87 | 거래 조회 (필터 + 정렬) |
-
-#### D. 분석 (3개, 가장 큼)
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| **`app/api/portfolio/route.ts`** | **459** | **현황 — 평가금액·손익·Region 그룹** |
-| **`app/api/portfolio-analysis/route.ts`** | **797** | **리포트 — YTD/MTD/Daily 손익, 월별 차트, 종목별 수익률** |
-| `app/api/cash-debug/route.ts` | 102 | 현금 잔액 디버그 |
-
-#### E. 리밸런싱 / 관심종목 (4개)
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| `app/api/rebalancing/route.ts` | 97 | 시뮬레이션 |
-| `app/api/rebalancing/save/route.ts` | 132 | 목표 비중 저장 |
-| `app/api/watchlist/route.ts` | 79 | WatchList 시트 조회 |
-| `app/api/watchlist/save/route.ts` | 120 | WatchList 추가/수정/삭제 |
-
-#### F. 외부 시스템용 (2개)
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| `app/api/bookkeeping/route.ts` | 276 | ⚠️ deprecated — bookkeeping 저장소로 이전됨 (2026-05-26). 안정화 후 삭제 예정 |
-| **`app/api/report/email/route.ts`** | **819** | **일일 이메일 리포트** — Resend API + Bearer 인증 |
-
-### 5-6. `app/page.tsx` & `app/layout.tsx`
-
-| 파일 | 라인 | 역할 |
-|---|---|---|
-| `app/layout.tsx` | 9 | 최소 루트 레이아웃 (`lang="ko"`). metadata `title: 'FIMA'` |
-| `app/page.tsx` | 6 | "/" 접속 시 `redirect('/fima.html')`. 즉 Next의 React 페이지는 사실상 없음 — **모든 UI는 `public/fima.html` SPA** |
-
-### 5-7. `public/fima.html` (~298KB)
-
-본 가이드의 라인 단위 분석은 생략 (단일 파일이지만 매우 큼). 패턴:
-- 순수 HTML + 내장 JS, **빌드 없이 정적 서빙**.
-- 모든 데이터 요청은 `fetch('/api/...')`로 백엔드 호출.
-- sessionStorage에 `owner`, `pin`, `accountOwner` 등 저장.
-- 탭 6개의 컨테이너 + 각 탭별 로직.
-
-> SPA 수정 시 핵심 — **API 호출 경로(`/api/portfolio` 등)와 응답 스키마가 백엔드와 정확히 일치**해야 함. 백엔드를 바꾸면 SPA의 `renderXxx` 함수도 같이 갱신.
+> 새 JS는 `// 최종 switchTab 감싸기(기존 감싸기들 다음)` 주석 앞에, 새 CSS는 `/* ── 3단계 묶음 J: 배당·연금 ── */` 앞에 넣어 왔습니다.
+> 실험실(lab) 이름이 붙은 함수(`renderLabPfDivChart`, `renderLabForeignTaxTable`, `updateLabPension` 등)는 배당·연금 탭이 아직 쓰므로 지우지 마세요.
+> 한 함수가 두 번 정의되면 뒤의 것이 이깁니다. 2026-12-17에 관심종목 함수 중복(297줄)을 지웠으니 같은 이름 함수를 새로 만들 때는 `grep -c "function 이름"`으로 확인하세요.
 
 ---
 
 ## 6. 데이터 모델
 
-### 6-1. Ledger 시트 (투자 거래 원장) — [config.ts:67-83](lib/config.ts#L67-L83)
+### 6-1. 오너 스프레드시트의 시트
+
+| 시트 | 용도 | 생성 |
+|---|---|---|
+| `Ledger` | 거래 원장 | 사용자 |
+| `Master` | 계좌·지역·통화·PIN·Email + **끝 열에 설정값**(텔레그램, 점검 기준값, 연금·배당 목표) | 사용자 (열은 앱이 추가) |
+| `Favorate` | 관심종목 `Group·Region·Ticker·BuyPrice·Memo` | 앱(첫 추가 시), BuyPrice·Memo 열도 앱이 추가 |
+| `Rebalancing` | 종목별 목표 비중 | 사용자 (시트가 있어야 저장됨) |
+| `Targets` | 자산군 목표 `Account·Region·AssetClass·TargetPct·BandPct` | 앱(첫 저장) |
+| `Holdings` | 종목별 자산군·전략 태그·목표가·손절가·메모 | 앱(첫 저장) |
+| `LabAssets` | 부동산·부채 등 자산 현황 | 앱(첫 저장) |
+| `_PerfDaily` | 일별 평가액·순입금·배당(G열 Div) 캐시 | 앱(precompute) |
+| `_AlertState` | 텔레그램 알림 중복 억제 | 앱 |
+
+> 사용자 데이터 시트(Ledger 등)를 코드에서 직접 고칠 때는 반드시 사용자 확인 후. 설정 저장 API가 쓰는 것은 괜찮습니다.
+
+### 6-2. Ledger 시트 (투자 거래 원장) — [config.ts](lib/config.ts) 주석
 Date / Account Owner / Account / Region / Asset Type / Ticker / Name / Trade / Price / Currency / Quantity / Dividend / Tax / Charge / Purchase / Purchase Currency / Comment
 
-**Trade 값** (README L271-283):
-- `Buy` / `Sell` / `Deposit` / `Withdraw` / `Dividend` / `Dividend-Stock` / `Split` / `Merge` / `Reverse-Split`
+**Trade 값**: `Buy` / `Sell` / `Deposit` / `Withdraw` / `Dividend` / `Dividend-Stock` / `Split` / `Merge` / `Reverse-Split`
+**Asset Type**: `Stock` / `ETF` / `Fund` / `Bond` / `Cash`
 
-**Asset Type** (README L287-294):
-- `Stock` / `ETF` / `Fund` / `Cash`
+> 화면에서는 'Account' 라벨을 '계좌'로 표시하지만 시트 열 이름은 `Account` 그대로입니다.
 
-### 6-2. Master 시트 (계좌/지역/통화/PIN/Email) — [config.ts:85-93](lib/config.ts#L85-L93)
-Account Owner / Account / Region / Currency / Asset Type / Trade / **Pin** / **Email**
+### 6-3. Master 시트
+Account Owner / Account / Region / Currency / Asset Type / Trade / **Pin** / **Email** / EmailRecv + 끝 열:
+- 텔레그램: `Telegram`, `TelegramRecv`, `TelegramUpPct`, `TelegramDownPct`
+- 점검 기준값: `TargetCashPct`, `CashBandPct`, `CashMaxPct`, `ConcentrationPct`, `DriftBandPct` (비면 기본값: 단일 종목 20%, 현금 목표 ±10%p / 목표 없으면 25%, 이탈 ±5%p)
+- 연금·배당: 5-2 표의 `/api/pension-settings` 열 10개
 
-> PIN과 Email 모두 Master 시트에서 관리. config.ts에서는 sheetId만 보관.
-
-### 6-3. 복식장부 시트들 (분리됨)
-2026-05-26부터 bookkeeping 저장소가 같은 시트를 직접 접근합니다. fima에서는 더 이상 사용 안 함.
-스키마 상세는 [bookkeeping 저장소 CodeGuide.md](../bookkeeping/CodeGuide.md)와 [README.md](../bookkeeping/README.md) 참고.
+설정값은 **값이 2행**에 있습니다(헤더 1행). 헤더 매칭은 대소문자·언더스코어 무시.
 
 ### 6-4. KRW 환산 계산 규칙 — **거래일별 floor 누적**
 
 해외 종목의 KRW 환산은 증권사 명세서 방식과 동일하게 **거래별 소수점 버림 후 정수 누적**합니다. float 누적 후 마지막 round 방식이 아닙니다.
 
 ```ts
-// portfolio/route.ts:276, portfolio-analysis/route.ts:390
+// portfolio/route.ts, portfolio-analysis/route.ts
 p.buyCostKRW += Math.floor(price * qty * effRate);
 p.divKRW     += Math.floor(divAmt * effRate);
 runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
@@ -329,10 +263,16 @@ runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
 | 순투자액 `netDepositKRW` | `Σ floor((price − tax − charge) × rate)` — Name이 "투자금" |
 | 평가금액 `marketValueKRW` | `floor(현재가 × 보유수량 × 현재환율)` (단일 시점 환산) |
 | 손익 `pnlKRW` | `marketValueKRW − buyCostKRW` (정수 차) |
+| 총수익 `totalReturnKRW` | `pnlKRW + cumDividendKRW` (이미 판 종목의 실현손익은 넣지 않음) |
 
 `effRate`는 행의 Currency 컬럼 값 → 비어 있으면 같은 region의 `latestRate` fallback → 그것도 없으면 1.
 
-**현황·리포트 두 탭이 동일한 산식**을 쓰므로 KRW 값이 일치합니다. 새 Trade 타입을 추가하거나 누적 계산을 만질 때 반드시 같은 패턴을 유지하세요.
+**현황·리포트·성과가 동일한 산식**을 쓰므로 KRW 값이 일치합니다(`?debug=1` 숫자 대조 카드로 확인 가능). 새 Trade 타입을 추가하거나 누적 계산을 만질 때 반드시 같은 패턴을 유지하세요.
+
+### 6-4-1. 금액 기준 (2026-12 결정)
+- 배당은 **세전** 기준으로 보여 줌(배당 요약에 세후·세금 함께 표시).
+- 총수익 = 평가손익 + 받은 배당. 실현손익 제외.
+- 리밸런싱 주문 목록에는 수수료·세금 예상 비용을 넣지 않음.
 
 ### 6-5. Account Owner 필수 검증 (2026-05-27)
 
@@ -340,13 +280,13 @@ runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
 
 | 위치 | 처리 |
 |---|---|
-| 프론트 입력 폼 [public/fima.html:2659-2668](public/fima.html#L2659-L2668) | `handleSubmit`이 `navOwnerSelect.value || currentAccountOwner` 공백이면 `showAlert` 후 return |
-| 프론트 수정 모달 [public/fima.html:3793-3795](public/fima.html#L3793-L3795) | 모달 열 때 원본 행의 Account Owner를 `editingAccountOwner` 전역 변수에 보관하고 저장 페이로드에 주입. 사용자 화면 필드는 없음 (Account Owner는 nav 드롭다운에서만 변경) |
-| API `transactions` [app/api/transactions/route.ts:10-15](app/api/transactions/route.ts#L10-L15) | `String(f.accountOwner ?? '').trim()`이 빈 문자열이면 `{ success: false, error: 'Account Owner는 필수 항목입니다.' }` 400 |
-| API `update-transaction` [app/api/update-transaction/route.ts:14-19](app/api/update-transaction/route.ts#L14-L19) | 동일 |
-| API `foreign-buy` [app/api/foreign-buy/route.ts:9-14](app/api/foreign-buy/route.ts#L9-L14) | 동일 (이전엔 `f.accountOwner \|\| own` fallback이 있었으나 제거) |
+| 프론트 입력 폼 `handleSubmit` | `handleSubmit`이 `navOwnerSelect.value || currentAccountOwner` 공백이면 `showAlert` 후 return |
+| 프론트 수정 모달 | 모달 열 때 원본 행의 Account Owner를 `editingAccountOwner` 전역 변수에 보관하고 저장 페이로드에 주입. 사용자 화면 필드는 없음 (Account Owner는 nav 드롭다운에서만 변경) |
+| API `transactions` [app/api/transactions/route.ts](app/api/transactions/route.ts) | `String(f.accountOwner ?? '').trim()`이 빈 문자열이면 `{ success: false, error: 'Account Owner는 필수 항목입니다.' }` 400 |
+| API `update-transaction` [app/api/update-transaction/route.ts](app/api/update-transaction/route.ts) | 동일 |
+| API `foreign-buy` [app/api/foreign-buy/route.ts](app/api/foreign-buy/route.ts) | 동일 (이전엔 `f.accountOwner \|\| own` fallback이 있었으나 제거) |
 
-> 조회(`/api/query`)는 빈 Account Owner를 **구 데이터 호환**으로 통과시킵니다 ([query/route.ts:42-45](app/api/query/route.ts#L42-L45)). 신규 입력만 차단되며, 과거에 입력된 빈 행은 별도 보정 필요.
+> 조회(`/api/query`)는 빈 Account Owner를 **구 데이터 호환**으로 통과시킵니다 ([query/route.ts](app/api/query/route.ts)). 신규 입력만 차단되며, 과거에 입력된 빈 행은 별도 보정 필요.
 
 ### 6-6. 거래 수정 모달 — 입력 화면 UX 패리티 (2026-05-27)
 
@@ -354,13 +294,13 @@ runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
 
 | 항목 | 위치 |
 |---|---|
-| 콤마 포맷 (입력 즉시) | `fmtNum(el)` [public/fima.html:2399](public/fima.html#L2399) — 입력 화면과 공유. 모달 열 때 기존 값에도 적용 |
-| KRW 환산 뱃지 (Price·Dividend·Tax·Charge 옆) | `updateEditKrwConversion()` [public/fima.html:3626-3667](public/fima.html#L3626-L3667) — `updateKrwConversion()` 미러링 |
-| 콤마 포함 숫자 파서 | `parseEditNum(id)` [public/fima.html:3621-3624](public/fima.html#L3621-L3624) |
-| 저장 전 확인 미리보기 | `submitEditForm` [public/fima.html:3768](public/fima.html#L3768)이 `previewModal`을 띄우고 `confirmSave` → `confirmEditSave()` [public/fima.html:3843](public/fima.html#L3843)에서 실제 PATCH |
-| 분기 상태 | `pendingEditMode` / `pendingEditFields` / `editingAccountOwner` [public/fima.html:1764-1766](public/fima.html#L1764-L1766) |
+| 콤마 포맷 (입력 즉시) | `fmtNum(el)` — 입력 화면과 공유. 모달 열 때 기존 값에도 적용 |
+| KRW 환산 뱃지 (Price·Dividend·Tax·Charge 옆) | `updateEditKrwConversion()` — `updateKrwConversion()` 미러링 |
+| 콤마 포함 숫자 파서 | `parseEditNum(id)` |
+| 저장 전 확인 미리보기 | `submitEditForm`이 `previewModal`을 띄우고 `confirmSave` → `confirmEditSave()`에서 실제 PATCH |
+| 분기 상태 | `pendingEditMode` / `pendingEditFields` / `editingAccountOwner` |
 
-> 새 필드를 추가할 때는 입력 화면 + 수정 모달 + `HEADER_TO_FIELD` 매핑 [public/fima.html:3585](public/fima.html#L3585) 세 곳을 모두 갱신해야 합니다.
+> 새 필드를 추가할 때는 입력 화면 + 수정 모달 + `HEADER_TO_FIELD` 매핑 세 곳을 모두 갱신해야 합니다.
 
 ### 6-7. 거래조회 — 거래입력 팝업 & 상세조회 모달 (2026-05-29)
 
@@ -374,7 +314,7 @@ runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
 | 모달 컨테이너 | `#inputPopupModal` (`.input-popup-backdrop` / `.input-popup-box`) — 빈 슬롯 `#inputPopupSlot` 보유 |
 | 핵심 트릭 | `openInputPopupFromQuery()`가 **`#tab-input` DOM 자체를 슬롯으로 `appendChild`** — 입력 폼의 모든 핸들러·상태가 그대로 재사용됨. `closeInputPopupFromQuery()`는 원래 부모/형제 위치로 복원 (`_inputOrigParent` / `_inputOrigNext`) |
 | 가시성 | `.tab-content { display: none }` 기본값을 덮어쓰는 `.input-popup-slot > #tab-input { display: block !important; }` 규칙 |
-| 저장 분기 | `confirmSave()`의 `onSaveSuccess`에서 `inputPopupMode`가 true이면 `closeInputPopupFromQuery() + runQuery()`로 종료하고 `queryAlertBox`에 임시 성공 알림 — 일반 입력 탭과는 `resetFormKeepBasic()` 호출이 갈림 [public/fima.html:2963-2982](public/fima.html#L2963-L2982) |
+| 저장 분기 | `confirmSave()`의 `onSaveSuccess`에서 `inputPopupMode`가 true이면 `closeInputPopupFromQuery() + runQuery()`로 종료하고 `queryAlertBox`에 임시 성공 알림 — 일반 입력 탭과는 `resetFormKeepBasic()` 호출이 갈림 |
 
 **(B) 거래 상세조회 모달 (행 클릭)**
 
@@ -382,7 +322,7 @@ runningState.netDepositKRW += Math.floor((price - tax - charge) * effRate);
 |---|---|
 | 트리거 | `renderTable()`의 각 `<tr>`에 `class="query-row-clickable"` + `onclick="openDetailModal(rowIdx)"`. 수정/삭제 버튼은 `event.stopPropagation()`으로 분리 |
 | 데이터 소스 | `lastQueryResult.sorted` — `renderTable()`에서 정렬된 `[{row, sheetRow}]` 배열을 저장해 두고 `rowIdx`로 접근 |
-| 렌더링 | `openDetailModal()` [public/fima.html:3458+](public/fima.html#L3458) — 헤더 기반 동적 렌더링으로 시트의 모든 컬럼을 5개 섹션(기본/종목/금액/매입/메모/기타)으로 그룹핑 |
+| 렌더링 | `openDetailModal()` — 헤더 기반 동적 렌더링으로 시트의 모든 컬럼을 5개 섹션(기본/종목/금액/매입/메모/기타)으로 그룹핑 |
 | KRW 환산 | `Region`이 KRW가 아니면 Price · 합계(Price×Qty) · Dividend · Tax · Charge에 현지통화 + `≈ X KRW` 보조 라인을 같이 표시 (`amtCell()` 헬퍼) |
 | 수정 연계 | `_detailCurrentSheetRow` / `_detailCurrentRowIdx`를 저장해 두고 푸터 ✏️ 수정 버튼 → `openEditFromDetail()`이 상세를 닫고 기존 `openEditModal(sheetRow, rowIdx)` 호출 |
 
@@ -437,7 +377,7 @@ cron 매시 정각
 - **임의 색상/배경색/CSS 불가**. 상승/하락 색 분리는 박스로는 불가능하므로 종목 헤더의 🔴/🔵 이모지로 표현.
 - `<blockquote>` 박스 색은 사용자 클라이언트의 액센트 컬러(Settings → Appearance → Color) 따라 단일 색.
 
-**중복 정책**: 변동률이 임계값 이상 유지되는 동안 매시간 반복 발송. dedup 상태 없음 — 필요해지면 시트에 `TelegramLastAlertedAt` 컬럼 추가하여 1일 1회 제한 등 정책 변경 가능.
+**중복 정책**: 위 `_AlertState`로 같은 변동률은 다시 보내지 않습니다. 매수 희망가 도달은 `BUY:티커` 키로 한 번만 보내고, 가격이 희망가 위로 올라가면 키를 지워 다음 도달 때 다시 보냅니다.
 
 **운영 설정**:
 - Vercel 환경변수: `TELEGRAM_BOT_TOKEN` (전 Owner 공유) + `REPORT_SECRET` (이메일 리포트와 동일 값) + (선택) `TELEGRAM_WEBHOOK_SECRET`.
@@ -483,6 +423,73 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 ---
 
+### 6-10. 점검 알림 엔진 (2단계 묶음 D·E·F, 2026-12-17)
+
+`/api/alerts`가 포트폴리오·Master 기준값·Rebalancing 목표·Favorate·야후 시세를 모아 [lib/alerts.ts](lib/alerts.ts)의 `evaluateAlerts()`(순수 함수)에 넘깁니다. 홈의 '점검 필요'와 텔레그램 보유 현황(화–토 07:00) 머리의 '점검 필요 N건'이 같은 결과를 씁니다.
+
+| 규칙 | 기준 |
+|---|---|
+| 매수 희망가 도달 | 관심종목 현재가 ≤ `BuyPrice` (시간별 cron이 텔레그램으로도 1회 발송) |
+| 단일 종목 집중 | 금융자산의 `ConcentrationPct`(20%) 이상 |
+| 현금 과다·부족 | 목표 `TargetCashPct` ± `CashBandPct`(10%p), 목표 없으면 `CashMaxPct`(25%) 초과 |
+| 목표비중 이탈 | Rebalancing 목표에서 ±`DriftBandPct`(5%p) 넘는 종목 (지역별) |
+| 손절가·목표가 도달 | Holdings 시트 `StopPrice` / `TargetPrice` |
+| 배당보다 큰 가격 손실 | 총수익이 마이너스 |
+| 비정상 배당률 | 50% 초과 |
+| 배당락 예상 | `estimateNextExDiv` — 3영업일 이내 |
+| 52주 저점 근처 | 52주 범위 하위권 |
+
+- 홈 계좌 선택 시 `account`를 보내 그 계좌만 점검합니다(텔레그램 일일 리포트는 항상 전체).
+- 사용자가 항목을 '확인'하면 7일 동안 숨김(브라우저 localStorage).
+
+### 6-11. 성과 — 일별 평가액과 기간 수익률 (1단계 B, 3단계 I)
+
+| 단계 | 구현 |
+|---|---|
+| 일별 평가액 | [lib/performance.ts](lib/performance.ts) `buildDailySeries` — Ledger를 날짜순으로 쌓고 종목별 일봉(야후, 한국 채권은 네이버)·환율로 매일 평가. 순입금(Flow)·현금 배당(Div) 함께 기록 |
+| 저장 | [lib/performanceStore.ts](lib/performanceStore.ts) — `_PerfDaily` 탭에 범위(scope)별 저장. `isFresh`로 오늘 계산분이면 재사용. 옛 형식(Div 열 없음)은 자동 재계산 |
+| 미리 계산 | `performance-precompute.yml` cron(KST 06:30)이 `/api/performance/precompute` 호출 |
+| 수익률 | `periodTWR`(입출금 영향 제외), `periodXIRR`(30일 미만 기간은 표시 안 함), `periodMDD`, 지수(`BENCHMARKS`: KOSPI·S&P500·NASDAQ) 대비 %p |
+| 금액 분해 | 기간 시작 평가액 + 순입금 + 가격·기타 + 배당 = 끝 평가액. 월별도 같은 분해 |
+| 종목별 기여 | `contrib` 모드: 끝 평가액 − 시작 평가액 − 매수 + 매도 + 배당, 상위·하위 5개 |
+
+> 야후 봉 날짜는 거래소 현지 자정 기준이라 UTC로 읽으면 한 달·하루 밀립니다. 반드시 [lib/yahooDate.ts](lib/yahooDate.ts)를 거치세요.
+
+### 6-12. 배당·연금 (3단계 J)
+
+[app/api/dividends/route.ts](app/api/dividends/route.ts):
+- **받은 배당**: Ledger의 Dividend 행. 최근 12개월은 이번 달 포함 12개월(시작 계산에 `-13` 주의 — 한 달 짧던 버그를 고침). 올해는 이번 달까지만.
+- **예상 연배당**: 보유 종목별 최근 12개월 주당 배당 × 지금 수량.
+- **배당 캘린더**: `fetchDivEvents`(2년 월봉 배당 이력) → [lib/dividendCalendar.ts](lib/dividendCalendar.ts) `projectDividends`.
+  - 간격 = 배당 간격 중앙값, 금액 = 최근 4번 주당 배당의 중앙값.
+  - 지급일: 한국 ETF·월배당 배당락+3영업일 / 한국 주식 분기·반기 +50일(다음 평일) / 해외 +1영업일(간격 10일 이하) 또는 +5영업일.
+  - 범위: 이번 달 ~ 3개월 뒤 달 말일(`payUntil = new Date(Date.UTC(y, m+3, 0))`). 배당락은 지났지만 지급 전이면 `past:true`.
+  - 한국 ETF 판정: assetType etf/fund 또는 `KR_ETF_NAME` 정규식(KODEX·TIGER·SOL 등).
+- **배당의 질**: 종목별 받은 배당 vs 가격 손익.
+
+프론트 `incLoad`/`incRender`. 연금 로드맵은 `pensionProjection`(배당 성장률·추가 납입·인출 시작 연도·물가상승률). 설정은 `/api/pension-settings`로 Master에 저장(입력 후 0.9초 뒤 자동 저장). 예전에 브라우저(localStorage `fimaPensionConfig_*`, `fimaDivTarget_*`)에 있던 값은 서버에 값이 없을 때 한 번 옮기고 지웁니다.
+
+### 6-13. 리밸런싱 — 자산군 목표와 주문 목록 (3단계 K)
+
+계산 단위는 **계좌 × 지역(KOREA/USA)**. 계좌 '전체'는 계산하지 않음.
+
+| 카드 | 내용 |
+|---|---|
+| ① 자산군 목표 | Targets 시트. 현재·목표·밴드·차이 막대, 종목 목표 합계와 비교, '종목 목표를 자산군 목표에 맞추기'(같은 비율로 조정) |
+| ② 종목 목표 | 기존 리밸런싱 표(Rebalancing 시트) |
+| ③ 투입 현금 | 보유 현금 + 추가 투자 금액(`#rbxExtra`) − 현금 목표 = 투입 가능 금액. 리밸런싱 금액 = 지역 통화 보유 평가액 + 현금 + 추가 투자 |
+| ④ 주문 목록 | 밴드를 벗어난 종목만(체크하면 전체), 매도 먼저. 매수 예산 = `cash + extra − 현금목표 + 매도대금`, 넘으면 매수 수량을 비율로 줄임. 정수 주, USA는 환전 필요액, 복사·엑셀 |
+
+> 예상 비용(수수료·세금)은 사용자 요청으로 넣지 않습니다(2026-12-17).
+
+### 6-14. 관심종목 열 (3단계 L)
+
+`/api/watchlist`가 종목마다 `quoteForTicker`(현재가·52주) + `fetchDivEvents`(채권 ISIN 제외)를 병렬 호출합니다.
+- 52주 위치 = `(price − low) / (high − low)`, 고점 대비 = `price / high − 1`.
+- 배당률 = 최근 365일 배당 합계(`ttmDiv`) ÷ 현재가. 특별배당 포함. 50% 초과는 `divYieldWarn()`이 ⚠️ 표시.
+
+---
+
 ## 7. 환경 설정
 
 ### 7-1. `.env.local` 기본 변수 ([.env.example](.env.example))
@@ -492,104 +499,96 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 | `GOOGLE_SHEET_ID` | Sample/게스트용 기본 시트 ID |
 | `GOOGLE_CLIENT_EMAIL` | 서비스 계정 이메일 |
 | `GOOGLE_PRIVATE_KEY` | 서비스 계정 비공개 키 (PEM, `\n` 포함 문자열) |
+| `GOOGLE_SHEET_ID_LZ` / `_FOREST` / `_JENNY` / `_JACK` / `_ERIC` | 사용자별 스프레드시트 ID ([lib/config.ts](lib/config.ts)) |
 
-### 7-2. 추가 변수 (config.ts 사용자별)
-
-| 변수 | 용도 |
-|---|---|
-| `GOOGLE_SHEET_ID_LZ` | Lz의 스프레드시트 ID |
-| `GOOGLE_SHEET_ID_FOREST` | Forest |
-| `GOOGLE_SHEET_ID_JENNY` | Jenny |
-| `GOOGLE_SHEET_ID_JACK` | Jack |
-| `GOOGLE_SHEET_ID_ERIC` | Eric |
-
-### 7-3. 이메일 리포트 변수 (README L399-406)
+### 7-2. 리포트·알림 변수
 
 | 변수 | 용도 |
 |---|---|
-| `RESEND_API_KEY` | Resend API 키 |
-| `REPORT_SECRET` | Bearer 토큰 (GitHub Actions와 동일 값) |
-| `REPORT_BASE_URL` | `https://fima.lim.kr` (내부 API 호출용) |
+| `RESEND_API_KEY` | 이메일 발송 |
+| `REPORT_SECRET` | cron 라우트 Bearer 토큰 (GitHub Secret과 같은 값) |
+| `REPORT_BASE_URL` | `https://fima.lim.kr` (내부 self-fetch) |
+| `TELEGRAM_BOT_TOKEN` | 텔레그램 봇 |
+| `TELEGRAM_WEBHOOK_SECRET` | (선택) webhook 검증 |
 
-### 7-4. `.env.local` vs `.env.production.local`
-- **로컬 개발:** `.env.local` 사용 (.gitignore되어 있음).
-- **production 시뮬레이션:** `.env.production.local` — 로컬에서 `next build && next start` 할 때 적용.
-- **운영:** Vercel 환경변수 (위 셋과 무관).
+### 7-3. `.env.local` vs `.env.production.local`
+- **로컬 개발:** `.env.local` (.gitignore). 로컬에는 Google 인증 정보가 없을 수 있어 화면 확인은 가짜 응답(fetch 대체)으로 합니다.
+- **운영:** Vercel 환경변수.
 
-> **보안:** `.env.local`의 실제 값(특히 `GOOGLE_PRIVATE_KEY`, `REPORT_SECRET`)은 절대 커밋하지 말 것. 저장소에 추가하려면 마스킹 또는 .env.example만.
+> **보안:** `.env.local`의 실제 값은 절대 커밋하지 말 것.
 
 ---
 
 ## 8. 실행 및 배포
 
-### 로컬 개발 (README L260-263)
+### 로컬 개발
 ```bash
 npm install
-npm run dev
-# → http://localhost:3000
-# "/" → "/fima.html" 리다이렉트
+npm run dev            # http://localhost:3000/fima.html
+npx tsc --noEmit -p .  # 타입 검사 (커밋 전 필수)
 ```
 
-### 빌드
-```bash
-npm run build   # 정적 분석 + Next 빌드
-npm run start   # 빌드 결과 서빙 (포트 3000)
-```
+### 배포 절차 (모든 프로젝트 공통)
+1. **`dev` 브랜치**에서 작업·커밋·푸시.
+2. 개발서버(`fima-dev.lim.kr`, Ubuntu PM2)에서 확인. 개발서버가 내려가 있으면 로컬 확인 후 사용자에게 보고.
+3. **사용자 승인 후** `main`에 fast-forward 병합 → push → Vercel 자동 배포 → `fima.lim.kr`.
+4. `main` 직접 push 금지.
 
-### 배포
-- **Vercel**: `main` 브랜치 push → 자동 빌드/배포 → `fima.lim.kr`.
-- **우분투 개발서버**: `fima-dev.lim.kr` (PM2 port 3000, [ubuntu_server_manual.md](../ubuntu_server_manual.md) 참고).
+### GitHub Actions
 
-### GitHub Actions (일일 리포트)
-- `.github/workflows/daily-report.yml` — cron `0 23 * * 1-5` (KST 08:00 화~토)
-- Repository Secrets: `REPORT_SECRET`만 등록 ([README L412-423](README.md#L412-L423))
+| 워크플로 | cron (UTC) | KST | 하는 일 |
+|---|---|---|---|
+| `daily-report.yml` | `0 23 * * 1-5` | 화–토 08:00 | `/api/report/email` 이메일 리포트 |
+| `holdings-report.yml` | `0 22 * * 1-5` | 화–토 07:00 | `/api/holdings-report` 텔레그램 보유 현황 |
+| `watchlist-alert.yml` | `0 * * * *` | 매시 | `/api/watchlist/alert` 변동·매수 희망가 알림 |
+| `performance-precompute.yml` | `30 21 * * *` | 매일 06:30 | `/api/performance/precompute` 일별 평가액 저장 |
+| `update-tax-base.yml` | `0 21 * * *` | 매일 06:00 | `scripts/scrape_tax_base.js` → `public/data/tax_base.json` 커밋 |
+| `irp-daily-report.yml` | `5 7 * * 1-5` | 평일 16:05 | `pension/` Python IRP 리포트 |
+| `irp-weekly-report.yml` | `7 0 * * 6` | 토 09:07 | 〃 주간 |
+| `irp-monthly-report.yml` | `17 0 1 * *` | 매월 1일 09:17 | 〃 월간 |
+
+Repository Secret: `REPORT_SECRET` (IRP 워크플로의 비밀값은 [pension/README.md](pension/README.md) 참고).
 
 ---
 
 ## 9. 자주 하는 작업 가이드
 
 ### A. 새 Account Owner 추가
-README L33-99에 자세히 있음. 요약:
-1. [lib/config.ts:36-55](lib/config.ts#L36-L55) `OWNER_CONFIG`에 항목 추가.
-2. Vercel에 `GOOGLE_SHEET_ID_<NAME>` 환경변수 추가.
-3. 해당 Spreadsheet를 서비스 계정에 편집자로 공유.
-4. Master 시트에 Pin 컬럼 채움 (선택).
-5. Vercel 재배포.
+README의 'Account Owner 추가 방법' 참고. 요약: `OWNER_CONFIG`에 추가 → Vercel `GOOGLE_SHEET_ID_<NAME>` → 시트를 서비스 계정에 편집자로 공유 → Master에 Pin(선택) → 재배포.
 
 ### B. 새 API 라우트 추가
-1. `app/api/새이름/route.ts` 파일 생성.
-2. `export async function GET(req)` 또는 `POST(req)` 정의.
-3. `getOwnerSheetId(owner)` ([lib/config.ts:58](lib/config.ts#L58))로 sheetId 획득.
-4. `lib/sheets.ts` 헬퍼로 Sheets 작업.
-5. 프론트(`public/fima.html`)에 `fetch('/api/새이름?...')` 추가.
+1. `app/api/새이름/route.ts` — `export async function POST(req)`.
+2. `getOwnerSheetId(owner)`로 sheetId, `lib/sheets.ts` 헬퍼로 읽기·쓰기.
+3. 순수 계산은 `lib/`에 따로 두고(예: `alerts.ts`, `dividendCalendar.ts`) 라우트는 자료 모으기만 — 테스트가 쉬워집니다.
+4. 프론트에 `fetch('/api/새이름', {method:'POST', body: JSON.stringify({owner, ...})})`.
 
-### C. 새 Trade 타입 추가 (예: `Bond-Buy`)
-1. README L272 표에 문서화.
-2. `app/api/transactions/route.ts`의 입력 검증에 추가.
-3. **`portfolio/route.ts`** (현황 계산)에 새 분기 추가 — Trade별 손익 계산 로직.
-4. **`portfolio-analysis/route.ts`** (리포트)에도 동일 분기 추가.
-5. `public/fima.html` 거래 입력 폼에 옵션 추가.
+### C. 사용자 설정값 추가 (서버 저장)
+`lib/alertSettings.ts`·`lib/pensionSettings.ts` 패턴을 따르세요: 필드 목록(`key`·`header`·범위) → Master 헤더를 찾아 없으면 끝에 열 추가 → 값은 2행. 부분 저장은 보낸 칸만 씁니다. 브라우저 localStorage에 설정을 두지 마세요(기기마다 달라짐).
 
-> ⚠️ KRW 누적 시 반드시 `Math.floor(price × qty × rate)`로 환산해서 더하기 — [6-4. KRW 환산 계산 규칙](#6-4-krw-환산-계산-규칙--거래일별-floor-누적) 참고. 두 API의 산식이 어긋나면 현황/리포트 탭 값이 불일치합니다.
+### D. 새 시트 추가
+`lib/holdings.ts`·`lib/targets.ts` 패턴: 읽을 때 시트가 없으면 빈 값, 첫 저장 때 `addSheet` 후 헤더 + 데이터 전체를 덮어쓰기.
 
-### D. 새 차트/통계 항목 추가
-1. **백엔드:** `portfolio-analysis/route.ts`의 응답 객체에 새 필드.
-2. **프론트:** `fima.html`에서 응답 파싱하여 차트 렌더.
+### E. 새 탭·카드 추가 (fima.html)
+- 새 화면 전용이면 `.v2-only` 클래스, 기존 화면과 제목이 달라야 하면 `rbx-title-old`/`rbx-title-new` 같은 쌍 클래스.
+- 탭 진입 시 로딩은 맨 마지막 `switchTab` 감싸기에 추가.
+- 기존 함수를 바꿀 때는 `window.X = function(){...}`로 감싸거나, 같은 이름 함수가 두 번 정의돼 있지 않은지 먼저 확인.
+- 화면 확인: 로컬에서 `window.fetch`를 가짜 응답으로 바꿔 렌더링 확인 → `?v2=0` 기존 화면도 확인.
 
-### E. 이메일 리포트 디자인 변경
-- [app/api/report/email/route.ts](app/api/report/email/route.ts) (819줄)의 HTML 템플릿 문자열 수정.
-- Resend는 HTML 이메일을 그대로 보내므로 인라인 스타일 권장 (Gmail 등 호환성).
+### F. 새 Trade 타입 추가
+1. README의 Trade 표에 문서화.
+2. `transactions` 입력 검증, `portfolio`, `portfolio-analysis`, **`lib/performance.ts`(`buildDailySeries`)**, `lib/positions.ts` 네 곳에 같은 분기 추가.
+3. `fima.html` 거래 입력·수정 양식, `HEADER_TO_FIELD` 매핑.
 
-### F. 시세 로직 변경 (Yahoo 응답 형식 바뀜 등)
-1. **[lib/stock.ts](lib/stock.ts)** 의 fetch + 파싱 함수 수정.
-2. 영향 받는 API 라우트는 자동으로 새 결과 반환 (lib 함수 호출 그대로).
-3. 회귀: 한국/미국 양쪽 종목 1~2개로 수동 테스트.
+> ⚠️ KRW 누적은 반드시 `Math.floor(price × qty × rate)` — [6-4](#6-4-krw-환산-계산-규칙--거래일별-floor-누적). 산식이 어긋나면 포트폴리오·성과 값이 불일치합니다(`?debug=1`로 대조).
 
-### G. 복식장부 기능 추가 (분리됨 — 더 이상 fima에서 작업 안 함)
-2026-05-26부터 복식장부는 [bookkeeping 저장소](https://github.com/LzLLC2022/bookkeeping)에서 독립 운영됩니다.
-- 프론트엔드 + 백엔드 모두 bookkeeping 저장소에서 함께 수정.
-- 진입점: `bookkeeping/app/api/bookkeeping/route.ts` + `bookkeeping/lib/bookkeeping.ts`.
-- fima의 동일 파일들은 deprecated. 안정화 후 삭제 예정.
+### G. 이메일 리포트 디자인 변경
+[app/api/report/email/route.ts](app/api/report/email/route.ts)의 HTML 템플릿(인라인 스타일 권장).
+
+### H. 시세 로직 변경
+새 기능은 [lib/quotes.ts](lib/quotes.ts), 기존 화면은 [lib/stock.ts](lib/stock.ts). 한국 종목은 `.KS` 실패 시 `.KQ` 재시도, 날짜는 `yahooDate.ts`. 회귀: 한국 주식·한국 ETF·미국 주식·채권 ISIN 각 1개.
+
+### I. 복식장부 (분리됨)
+[bookkeeping 저장소](https://github.com/LzLLC2022/bookkeeping)에서 작업. fima의 `bookkeeping` 파일들은 deprecated.
 
 ---
 
@@ -598,26 +597,30 @@ README L33-99에 자세히 있음. 요약:
 | 증상 | 원인 / 대처 |
 |---|---|
 | **API 401: 등록되지 않은 사용자** | `OWNER_CONFIG`에 추가 안 됐거나 환경변수 누락. Vercel 재배포 필요 |
-| **`GOOGLE_PRIVATE_KEY` 형식 오류** | Vercel에 입력 시 `\n`이 실제 줄바꿈으로 들어가야 함. JSON 키 파일의 `private_key` 값 그대로 복사 ([README L216-219](README.md#L216-L219)) |
+| **`GOOGLE_PRIVATE_KEY` 형식 오류** | Vercel에 입력 시 `\n`이 실제 줄바꿈으로 들어가야 함. JSON 키 파일의 `private_key` 값 그대로 복사 |
 | **시트 권한 오류 (403)** | 해당 스프레드시트를 서비스 계정 이메일에 **편집자**로 공유 안 함 |
 | **시세/환율이 N/A** | Yahoo/Naver 일시 오류 → 잠시 후 재시도. 또는 [lib/stock.ts](lib/stock.ts)의 파싱 로직이 응답 형식 변경에 못 따라감 |
-| **기준일 종가가 현재가로 표시** | 주말/공휴일 → 직전 거래일 자동 사용. 14일 초과 과거는 지원 안 됨 ([README L352-354](README.md#L352-L354)) |
-| **이메일이 안 옴** | 1) Master 시트에 Email 컬럼 없음 또는 비어 있음, 2) `RESEND_API_KEY` 미설정, 3) 도메인 인증 미완료, 4) Sample 사용자는 항상 skip ([README L506-512](README.md#L506-L512)) |
+| **기준일 종가가 현재가로 표시** | 주말/공휴일 → 직전 거래일 자동 사용. 14일 초과 과거는 지원 안 됨 |
+| **이메일이 안 옴** | 1) Master 시트에 Email 컬럼 없음 또는 비어 있음, 2) `RESEND_API_KEY` 미설정, 3) 도메인 인증 미완료, 4) Sample 사용자는 항상 skip |
 | **GitHub Actions cron이 안 돔** | Vercel 환경변수 `REPORT_SECRET`과 GitHub Secret 값 일치 필수. 또한 GitHub은 cron 정시에 정확히 안 돌고 5~15분 지연 가능 |
 | **`NEXT_PUBLIC_` 변수가 client에서 안 보임** | Next는 `NEXT_PUBLIC_` 접두사만 client 번들에 포함. 현재 코드는 `NEXT_PUBLIC_` 변수 없음 — 모두 서버 전용 |
 | **TypeScript strict 빌드 에러** | `strict: true` ([tsconfig.json:6](tsconfig.json#L6)). `any` 사용 시 `: any` 명시 또는 union/제네릭 정확히. Sheets 응답은 모두 `any[][]`로 받는 패턴이 일반적 |
 | **서버/클라이언트 컴포넌트 혼동** | 본 프로젝트는 사실상 server-only (page.tsx는 리다이렉트, 실제 UI는 정적 HTML). React 컴포넌트가 거의 없으므로 보통은 무관 |
 | **CORS** | fima API 라우트는 모두 same-origin (fima.html이 같은 도메인에서 호출). cross-origin 허용 필요한 라우트 없음. (구 bookkeeping/route.ts의 CORS 화이트리스트는 분리 이후 무관) |
 | **Vercel function timeout** | Vercel Hobby 플랜은 10초, Pro는 60초. `portfolio-analysis`나 `report/email`처럼 외부 fetch 많은 라우트는 timeout 위험 |
+| **야후 월말·일별 값이 한 달(하루) 밀림** | 봉 시작 시각이 거래소 현지 자정 → UTC로 읽으면 전날·전월. `lib/yahooDate.ts`로 변환 |
+| **한국 종목 시세·YTD 없음** | `.KS`로 못 찾는 코스닥 종목 → `.KQ` 재시도. 네이버 일봉은 수정주가라 과거 평가가 어긋날 수 있어 일별 계산은 야후 우선 |
+| **같은 이름 함수·핸들러 충돌 (fima.html)** | 뒤에 정의된 것이 이김. 2026-12-17 실험실 세금 표가 `_pfTaxSelectYear`를 덮어써 보이는 표 대신 숨은 표가 바뀌던 사례 → `_labPfTaxSelectYear`로 분리 |
+| **새 화면 카드가 기존 화면에 보임 / 반대** | `.v2-only` 누락, 또는 `applyV2Layout()`이 블록을 옮기기 전에 렌더링. `?v2=0`과 기본 화면 둘 다 확인 |
 | **변경 후 즉시 반영 안 됨** | Vercel은 캐시 사용. 강제 새로고침(Ctrl+F5) 또는 fima.html 끝에 `?v=날짜` 쿼리 붙이는 패턴 권장 |
 
 ---
 
-## 11. 부록 — 데이터 흐름 예시 (현황 탭 클릭 → 화면 표시)
+## 11. 부록 — 데이터 흐름 예시 (포트폴리오 탭 클릭 → 화면 표시)
 
 ```
-1. 사용자가 "현황" 탭 클릭
-   public/fima.html → renderPortfolio()
+1. 사용자가 "포트폴리오" 탭 클릭
+   public/fima.html → switchTab() → renderPortfolio() + 통합 보유표(pfx*)
 2. fetch('/api/portfolio', { method: 'POST', body: { owner, accountOwner } })
 3. app/api/portfolio/route.ts POST 핸들러
    ├─ getOwnerSheetId(owner)          ← lib/config.ts

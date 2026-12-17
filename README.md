@@ -7,14 +7,20 @@ Next.js + Vercel로 배포하며, 주식·ETF·펀드·현금 자산을 실시�
 
 ## 주요 기능
 
+> 2026-12 메뉴 개편으로 화면이 **8개 탭**으로 바뀌었습니다. 예전 화면(조회/입력관리 2단 메뉴)은 주소 끝에 `?v2=0`을 붙이면 볼 수 있고, 확인이 끝나면 정리할 예정입니다. 화면별 자세한 설명은 앱의 '📋 화면구성안내'(`/help.html`)에 있습니다.
+
 | 탭 | 기능 |
 |---|---|
-| **현황** | 자산별 평가금액·손익·수익률, Region 그룹핑(접기/펼치기), 기준일 역사적 종가 조회 |
-| **거래 조회** | 기간·계좌·티커 필터링, 행 클릭 시 **상세조회 모달**(전체 필드 + 외화 KRW 환산), 결과 화면에서 **➕ 거래입력 팝업** 호출 후 저장 시 자동 새로고침, 수정(거래 입력과 동일 UX — 콤마 포맷·KRW 환산 뱃지·저장 전 미리보기)/삭제, CSV 내보내기 |
-| **리포트** | 포트폴리오 성과 분석 — YTD/MTD/Daily 손익, 월별 수익률 차트, 배당금 현황, 종목별 수익률(현지통화 + KRW 환산, 합계 행 포함) |
-| **리밸런싱** | 목표 비중 설정 → 매수/매도 필요 수량 자동 계산, 52주 미니 차트, 종목 추가 시뮬레이션 |
-| **관심종목** | WatchList 시트 기반 실시간 시세·등락률·배당률 모니터링 |
-| **거래 입력** | Buy / Sell / Deposit / Dividend 등 신규 거래 기록, 해외 Buy 환전 자동 처리, Account Owner 필수 검증 (프론트·API 양쪽) |
+| **홈** | 금융자산·오늘 변동, 총수익(평가손익+배당), 올해 수익률(TWR)과 지수 대비, **🔎 점검 필요**(종목 집중·현금 과다/부족·목표비중 이탈·매수 희망가 도달·손절가/목표가·배당락 예상 등), 자산군 배분, 자산 현황(부동산·부채 포함 순자산), 시장 한 줄. 계좌 선택 |
+| **포트폴리오** | 통합 보유표 — 비중·평가금액·가격 손익·누적배당·총수익·기여도·YTD, 지역·계좌·자산군·전략별 묶음, 정렬·빠른 필터, 행 펼침(52주 위치·배당률·다음 배당락·채권 만기·최근 거래), 🏷 자산군 분류 |
+| **성과** | 기간(1M·3M·YTD·1Y·3Y·전체·직접 입력)별 TWR·XIRR·MDD·지수 대비, 금액 분해(순입금·가격·배당), 누적 수익률 비교 차트, 월별 자산 변화 분해, 종목별 기여 상위·하위 5 |
+| **배당·연금** | 배당 요약(올해·최근 12개월·예상 연배당·목표 월 현금흐름, 세전), 배당 캘린더(이번 달~3개월, 월별 접기), 월별 배당, 배당의 질, 해외 배당소득세, 연금 현황·10개년 로드맵(가정값 입력) |
+| **리밸런싱** | 계좌·지역별 ① 자산군 목표·밴드 ② 종목 목표 ③ 투입 현금(추가 투자 금액) ④ 주문 목록(매도 먼저, 밴드 밖만, 현금 목표 유지, 환전 필요액, 복사·엑셀) |
+| **관심종목** | 그룹별 시세·등락률·52주 위치·고점 대비·배당률(최근 12개월)·매수 희망가(도달 시 알림)·메모·52주 차트 |
+| **시장** | 시장 지수·환율, 달러 익스포저·환율 민감도, 공포·탐욕 지수, 대가의 포트폴리오(13F) |
+| **거래** | 거래 조회(처음 열면 최근 30일), 행 클릭 시 상세조회 모달(외화 KRW 환산), 수정·삭제, CSV, **＋ 거래 입력**(해외 Buy 환전 자동, Account Owner 필수 검증) |
+
+사용자 설정(PIN·이메일·텔레그램·점검 기준값·연금 정보·배당 목표)은 모두 각자의 **Master 시트**에 저장되어 어느 기기에서 열어도 같습니다.
 
 ### AccountOwner 드롭다운 (로그인 후 우측 상단)
 
@@ -25,7 +31,7 @@ Next.js + Vercel로 배포하며, 주식·ETF·펀드·현금 자산을 실시�
 | **로그인ID** | Vercel 환경변수를 통해 Google Spreadsheet를 찾는 키. 로그인 후 변경되지 않음. |
 | **투자 AccountOwner** | 드롭다운으로 선택. 같은 Spreadsheet 내 Ledger 데이터를 필터링. (예: Forest, TEST) |
 
-드롭다운 변경 시 현황·거래 조회·리포트·리밸런싱 탭의 이전 결과가 자동으로 초기화됩니다.
+드롭다운 변경 시 모든 탭의 이전 결과가 초기화되고 계좌 선택도 '전체'로 돌아갑니다.
 
 ---
 
@@ -162,7 +168,9 @@ GitHub에 push → Vercel 자동 재배포
 
 > ⚠️ **1행은 반드시 헤더명** 그대로 입력 (대소문자·공백 포함 정확히 일치)
 
-#### `Master` 시트 (지역-통화 매핑)
+#### `Master` 시트 (지역-통화 매핑 + 사용자 설정)
+
+지역·통화 외에 `Pin`, `Email`, 텔레그램(`Telegram` 등), 점검 기준값(`TargetCashPct`, `CashBandPct`, `CashMaxPct`, `ConcentrationPct`, `DriftBandPct`), 연금·배당 목표(`NpsStartYear`, `PensionDivGrowthPct`, `DivTargetMonthly` 등) 열이 끝에 붙습니다. **앱에서 저장하면 헤더가 없을 때 자동으로 추가**되므로 미리 만들 필요는 없습니다(값은 2행).
 
 | Region | Currency |
 |---|---|
@@ -171,6 +179,21 @@ GitHub에 push → Vercel 자동 재배포
 | JAPAN | JPY |
 | EUROPE | EUR |
 | HK | HKD |
+
+#### 앱이 만드는 시트
+
+처음 저장할 때 자동으로 생깁니다. 직접 만들 필요 없습니다.
+
+| 시트 | 용도 |
+|---|---|
+| `Favorate` | 관심종목 (Group·Region·Ticker·BuyPrice·Memo) |
+| `Holdings` | 종목별 자산군·전략 태그·목표가·손절가·메모 |
+| `Targets` | 리밸런싱 자산군 목표·밴드 |
+| `LabAssets` | 부동산·부채 등 자산 현황 |
+| `_PerfDaily` | 일별 평가액 캐시 (성과 탭) |
+| `_AlertState` | 텔레그램 알림 중복 방지 |
+
+> 종목별 목표 비중은 `Rebalancing` 시트에 저장되며, 이 시트는 미리 만들어 두어야 합니다.
 
 ---
 
@@ -274,11 +297,19 @@ npm run dev
 
 ## ⚠️ Git Commit 및 Vercel 배포 지침
 
+### 브랜치 규칙
+
+1. 모든 작업은 **`dev` 브랜치**에서 커밋·푸시합니다.
+2. 개발서버(`fima-dev.lim.kr`)에서 확인합니다.
+3. 확인·승인 후 `main`에 병합하면 Vercel이 `fima.lim.kr`에 자동 배포합니다. **`main`에 직접 push하지 않습니다.**
+
+### 커밋 이메일
+
 현재 프로젝트가 Vercel에 연동되어 자동 배포될 때, **특정 이메일(`company@lim.kr`)로 커밋된 내역**만 Vercel 배포 트리거로 인식되도록 설정되어 있을 수 있습니다.
 
 향후 수정 사항을 푸시할 때 Vercel에서 인지하고 정상적으로 빌드 및 배포를 진행할 수 있도록, 로컬 환경의 Git 계정 이메일을 반드시 해당 주소로 설정한 후 커밋을 진행해야 합니다.
 
-### 설정 방법
+#### 설정 방법
 
 현재 저장소 디렉토리에서 아래 명령어를 실행하여 이메일을 강제 설정합니다.
 ```bash
@@ -316,6 +347,7 @@ git config user.email
 | `Stock` | 주식 | Stock(ETF) 섹션 |
 | `ETF` | ETF | Stock(ETF) 섹션 |
 | `Fund` | 펀드 | Fund 섹션 |
+| `Bond` | 채권 (한국 채권은 ISIN) | Fund/Bond 섹션, 만기 정보 표시 |
 | `Cash` | 현금성 자산 | 현금 섹션 |
 
 ---
@@ -367,33 +399,36 @@ KRW = floor(price × quantity × currency_rate)
 
 ```
 fima/
-├── app/
-│   └── api/
-│       ├── auth/               # ★ 로그인 검증 (GET: owner목록, POST: PIN확인)
-│       │   └── change-email/   #   이메일 주소 조회·변경
-│       ├── account-owners/     # 투자 AccountOwner 목록 조회 (Ledger 기반)
-│       ├── portfolio/          # 현황 API (평가금액·손익·Region 그룹 계산)
-│       ├── portfolio-analysis/ # 리포트 API (YTD/MTD/Daily·종목별 수익률·누적배당)
-│       ├── query/              # 거래 조회 API (AccountOwner 필터 포함)
-│       ├── transactions/       # 거래 입력 API (AccountOwner 컬럼 기록)
-│       ├── update-transaction/ # 거래 수정 API
-│       ├── delete-transaction/ # 거래 삭제 API
-│       ├── master/             # Master 시트 조회 (계좌·지역·통화 목록)
-│       ├── ticker-data/        # 종목코드 목록 조회
-│       ├── ledger-tickers/     # Ledger 실거래 종목 목록 (AccountOwner 필터)
-│       ├── rebalancing/        # 리밸런싱 계산 API
-│       ├── watchlist/          # 관심종목 조회 API
-│       ├── purchase/           # 매입원가 자동 계산 (Sell 시)
-│       ├── foreign-buy/        # 해외 Buy + 환전 처리 (AccountOwner 기록)
-│       └── report/
-│           └── email/          # 포트폴리오 이메일 리포트 발송 API
+├── app/api/                    # API 라우트 43개 — 자세한 목록은 CodeGuide.md 4장
+│   ├── auth/                   # ★ 로그인, PIN·이메일·텔레그램 변경
+│   ├── alerts/                 # 홈 '점검 필요'
+│   ├── portfolio/              # 보유 현황 (평가금액·손익·총수익·기여도)
+│   ├── holdings/ holdings-extras/   # 자산군 분류, 보유표 보조 정보
+│   ├── performance/            # 성과 탭 (TWR·XIRR·MDD, precompute)
+│   ├── dividends/              # 배당·연금 탭
+│   ├── pension-settings/ alert-settings/   # Master 시트 설정값
+│   ├── portfolio-analysis/     # 기존 리포트 계산 (월별 배당·해외 세금)
+│   ├── rebalancing/            # 리밸런싱 (save, targets)
+│   ├── watchlist/              # 관심종목 (save, alert)
+│   ├── query/ transactions/ update-transaction/ delete-transaction/ foreign-buy/ purchase/
+│   ├── market-indices/ market-index/ fear-and-greed/ gurus/   # 시장 탭
+│   ├── holdings-report/ report/email/ telegram/webhook/       # 리포트·알림
+│   └── ...
 ├── lib/
 │   ├── config.ts               # ★★ Owner 설정 (OWNER_CONFIG, 시트명)
-│   ├── sheets.ts               # Google Sheets API 연동 (appendRow·updateRow)
-│   └── stock.ts                # 주식·환율 실시간/역사적 조회 (Yahoo·Naver)
-└── public/
-    ├── fima.html               # 프론트엔드 (Single Page App)
-    └── help.html               # 도움말 페이지
+│   ├── sheets.ts               # Google Sheets API 연동
+│   ├── stock.ts / quotes.ts    # 시세·환율·배당 (Yahoo·Naver)
+│   ├── performance*.ts         # 일별 평가액·기간 수익률
+│   ├── alerts.ts               # 점검 알림 규칙
+│   ├── dividendCalendar.ts     # 배당 일정 추정
+│   └── holdings / targets / watchlist / alertSettings / pensionSettings .ts   # 시트별 읽기·쓰기
+├── public/
+│   ├── fima.html               # 프론트엔드 (Single Page App)
+│   └── help.html               # 화면구성안내
+├── docs/                       # 메뉴 개편 기획서, 작업 히스토리(work-history/)
+├── pension/                    # IRP 리포트 (Python)
+├── CodeGuide.md                # 코드 읽기·수정 가이드
+└── .github/workflows/          # cron 8개 (이메일·텔레그램·일별 평가액·세금 기준·IRP)
 ```
 
 > **새 사용자 추가 시 수정 파일: `lib/config.ts` 하나 + Vercel 환경변수**
@@ -616,6 +651,7 @@ curl -X POST https://fima.lim.kr/api/report/email \
   - 직전과 변동률이 **동일하면 제외**, **다르거나** 직전에 알림 대상이 아니었으면 **정상 알림**
   - 임계값 밖으로 빠졌다가 다시 들어온 종목은 직전 상태에 없으므로 다시 알림됨
   - 비교는 표시 정밀도(소수 2자리 %) 기준 정확히 동일할 때만 제외
+- **매수 희망가 도달 알림** — 관심종목 탭에서 매수 희망가를 넣어 두면, 현재가가 그 값 이하가 될 때 한 번 알림(가격이 다시 올라갔다가 내려오면 다시 알림)
 
 ---
 
@@ -778,6 +814,7 @@ curl -X POST https://fima.lim.kr/api/watchlist/alert \
 - GitHub Actions cron (`0 22 * * 1-5` UTC = **화-토 07:00 KST**)이 `/api/holdings-report` 호출
 - 라우트가 각 Owner마다 `/api/portfolio` 를 self-fetch 해 보유종목 정보 조회
 - Owner의 Master 시트 `Telegram` 컬럼 chat_id 로 발송 (`TelegramRecv=N` 이면 skip)
+- 메시지 머리에 **점검 필요 N건**과 주요 항목(홈의 점검 알림과 같은 규칙), 3영업일 안 배당락 예상 종목을 붙임
 - 메시지 본문이 텔레그램 4096자 제한을 넘으면 종목 단위로 자동 분할 (`— 1/2 —`, `— 2/2 —` 푸터)
 
 ### 메시지 형식
