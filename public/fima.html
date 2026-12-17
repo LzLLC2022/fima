@@ -1057,16 +1057,15 @@
     .pfx-tag { font-size:0.7rem; background:#edf2f7; color:#4a5568; border-radius:4px; padding:0 5px; margin-left:4px; }
     .pfx-empty { text-align:center !important; color:#a0aec0; padding:20px !important; }
     .pfx-detail td { background:#fcfbff; white-space:normal; text-align:left; padding:10px 12px 14px; }
-    .pfx-dgrid { display:grid; grid-template-columns:repeat(4, minmax(170px, 1fr)); gap:10px; }
+    .pfx-dgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; position:sticky; left:12px; width:var(--pfxw, auto); box-sizing:border-box; }
     .pfx-dbox { background:#fff; border:1px solid #ede9fe; border-radius:8px; padding:8px 10px; font-size:0.78rem; }
+    .pfx-dbox.pfx-mat { border-color:#d6bcfa; background:#faf5ff; }
     .pfx-dbox h4 { margin:0 0 6px; font-size:0.78rem; color:#7c6ce0; display:flex; justify-content:space-between; }
     .pfx-dbox > div { display:flex; justify-content:space-between; gap:8px; padding:2px 0; color:#2d3748; }
     .pfx-dbox > div > span:first-child { color:#718096; flex:none; }
     .pfx-52 { min-width:110px; } .pfx-52bar { position:relative; height:6px; background:linear-gradient(90deg,#bee3f8,#fed7d7); border-radius:3px; margin-top:5px; }
     .pfx-52bar div { position:absolute; top:-3px; width:3px; height:12px; background:#2d2747; border-radius:2px; margin-left:-1px; }
     .pfx-trades { width:100%; border-collapse:collapse; } .pfx-trades td { padding:2px 3px; border-bottom:1px dashed #f0eef8; font-size:0.74rem; } .pfx-trades td.r { text-align:right; }
-    @media (max-width: 900px) { .pfx-dgrid { grid-template-columns:1fr 1fr; } }
-    @media (max-width: 520px) { .pfx-dgrid { grid-template-columns:1fr; } }
     /* ── 3단계: 8개 탭 한 줄 메뉴 ── */
     #subtabs-v2 { display:none; overflow-x:auto; scrollbar-width:none; }
     #subtabs-v2::-webkit-scrollbar { display:none; }
@@ -13836,6 +13835,8 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var T = pfxSum(shown), tp = T.cost > 0 ? T.tr / T.cost * 100 : 0;
     var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + '</td><td>' + pfxSigned(T.pnl)
       + '</td><td style="color:#2f855a;">' + pfxWon(T.div) + '</td><td>' + pfxSigned(T.tr) + '<div class="sub" style="color:' + pfxColor(tp) + ';">' + pfxPct(tp) + '</div></td><td></td><td></td></tr>';
+    var tw = document.getElementById('pfxTable');
+    tw.style.setProperty('--pfxw', Math.max(240, tw.clientWidth - 26) + 'px');   // 펼침 내용은 보이는 폭에 맞춤
     document.getElementById('pfxTable').innerHTML = '<table class="pfx-table"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table>';
     document.querySelectorAll('#pfxFilters button').forEach(function(b) { b.classList.toggle('on', b.dataset.f === pfxState.filter); });
   }
@@ -13874,7 +13875,15 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var yoc = r.purchaseAmtFX > 0 && r.annualDivFX ? r.annualDivFX / r.purchaseAmtFX * 100 : null;
     var exTxt = ex && ex.exDiv ? ex.exDiv.date + ' <span class="sub">(예상, ' + ex.exDiv.businessDays + '영업일 뒤)</span>' : '-';
     var me = r.maturityEval;
-    var mat = me ? '<div><span>만기(' + pfxEsc(me.maturityDate) + ')</span>' + pfxFx(me.maturityValueFX, cur) + ' <span style="color:' + pfxColor(me.maturityPnlPct) + ';">' + pfxPct(me.maturityPnlPct) + '</span></div>' : '';
+    // 채권 만기보유 평가(기존 Fund/Bond 표의 만기 열과 같은 값)
+    var matBox = me ? '<div class="pfx-dbox pfx-mat"><h4>만기</h4>'
+      + '<div><span>만기일</span>' + pfxEsc(me.maturityDate) + (me.daysLeft >= 0 ? ' <span class="sub">(D-' + me.daysLeft + ')</span>' : ' <span class="sub">(만기 지남)</span>') + '</div>'
+      + '<div><span>원금(액면가 × 수량)</span>' + pfxFx(me.faceValue, cur) + ' × ' + pfxQty(r.quantity) + ' = ' + pfxFx(me.principalFX, cur) + '</div>'
+      + '<div><span>남은 쿠폰</span>' + me.remainingCoupons + '회 × ' + pfxFx(me.couponPerUnit * r.quantity, cur) + ' = ' + pfxFx(me.totalCouponFX, cur) + '</div>'
+      + '<div><span>만기 수령액</span><b>' + pfxFx(me.maturityValueFX, cur) + ' ' + cur + '</b></div>'
+      + '<div><span>만기 손익</span><b style="color:' + pfxColor(me.maturityPnlFX) + ';">' + (me.maturityPnlFX > 0 ? '+' : '') + pfxFx(me.maturityPnlFX, cur) + ' (' + pfxPct(me.maturityPnlPct, 2) + ')</b></div>'
+      + '</div>' : '';
+    var mat = '';
     var tk = pfxEsc(r.ticker);
     var trades = pfxState.tradeCache[t];
     var tradeHtml = trades === undefined ? '<div class="sub">불러오는 중…</div>'
@@ -13895,6 +13904,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       + '<div><span>목표가</span>' + (r.targetPrice ? pfxFx(r.targetPrice, cur) : '-') + '</div>'
       + '<div><span>손절가</span>' + (r.stopPrice ? pfxFx(r.stopPrice, cur) : '-') + '</div>'
       + '<div><span>매수 근거</span>' + (r.memo ? pfxEsc(r.memo) : '-') + '</div></div>'
+      + matBox
       + '<div class="pfx-dbox"><h4>최근 거래 <button class="home-link" onclick="event.stopPropagation();switchTab(\'input\')">＋ 거래 입력</button></h4>' + tradeHtml + '</div>'
       + '</div>';
   }
@@ -13913,6 +13923,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     pfxRender();
   }
   function pfxSetGroup(g) { pfxState.group = g; pfxRender(); }
+  window.addEventListener('resize', function() { if (pfxState.data && Object.keys(pfxState.open).some(function(k) { return pfxState.open[k]; })) pfxRender(); });
 
   function pfxAcctKey() { return JSON.stringify(currentOvFilters || {}); }
   function pfxLoadAccounts(ck) {
