@@ -1051,7 +1051,10 @@
     .rbx-extra { width:130px !important; padding:3px 6px !important; border:1px solid #c4b5fd !important; border-radius:5px !important; font-family:inherit; font-size:1rem !important; font-weight:700; text-align:right; color:#2d2747; }
 
     /* ── 3단계 묶음 J: 배당·연금 ── */
-    .inc-month { margin-bottom:12px; } .inc-mhead { display:flex; justify-content:space-between; align-items:baseline; padding:4px 2px; border-bottom:2px solid #ede9fe; }
+    .inc-month { margin-bottom:6px; border:1px solid #ede9fe; border-radius:8px; overflow:hidden; }
+    .inc-mhead { display:flex; justify-content:space-between; align-items:baseline; padding:9px 12px; cursor:pointer; user-select:none; background:#faf9ff; }
+    .inc-mhead:hover { background:#f3f0ff; } .inc-month.open .inc-mhead { border-bottom:1px solid #ede9fe; }
+    .inc-month .pv2-tbl { margin:4px 0; } .inc-caret { display:inline-block; width:14px; font-size:0.7rem; color:#9f7aea; }
     .inc-mhead b { color:#2d2747; } .inc-mhead span { font-size:0.8rem; color:#6b46c1; font-weight:700; }
     .pen-assump { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 12px; margin-bottom:12px; background:#faf9ff; border:1px solid #ede9fe; border-radius:8px; font-size:0.8rem; color:#4a5568; }
     .pen-assump label { display:flex; align-items:center; gap:4px; }
@@ -1455,7 +1458,7 @@
       </div>
       <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">금액은 모두 세전(세금 빼기 전) 기준입니다.</div>
       <div class="card" id="incSumCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">💰 배당 요약 <span style="font-size:0.72rem;color:#a0aec0;font-weight:400;">세전</span></div><div id="incSummary"></div></div>
-      <div class="card" id="incCalCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">📅 다음 3개월 배당 캘린더</div><div id="incCal"></div></div>
+      <div class="card" id="incCalCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">📅 배당 캘린더 <span id="incCalRange" style="font-size:0.72rem;color:#a0aec0;font-weight:400;">이번 달 + 다음 3개월</span></div><div id="incCal"></div></div>
       <div class="card" id="incQualityCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">🔍 배당의 질 — 받은 배당 vs 가격 손익</div><div id="incQuality"></div></div>
     </div>
 
@@ -14584,6 +14587,12 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       });
   }
 
+  function incToggleMonth(m) {
+    incState.open = incState.open || {};
+    incState.open[m] = !incState.open[m];
+    incRender();
+  }
+
   function incSetTarget(v) {
     var n = Math.round(Number(String(v).replace(/[^0-9.]/g, '')) || 0);
     var owner = pensionOwnerKey();
@@ -14608,29 +14617,41 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       + '<small>목표 월 <input id="incTargetInp" value="' + (target ? target.toLocaleString('ko-KR') : '') + '" placeholder="예: 3,000,000" onchange="incSetTarget(this.value)" style="width:110px;padding:2px 6px;border:1px solid #e5e1f5;border-radius:5px;font-size:0.75rem;font-family:inherit;"> 원</small></div>'
       + '</div>';
 
-    // 캘린더: 지급 예정월로 묶음
+    // 캘린더: 이번 달 ~ 3개월 뒤 달까지 지급 예정월로 묶고, 월별로 접어 둠(눌러서 펼침)
     var cal = (d.calendar || []).slice().sort(function(a, b) { return a.payDate < b.payDate ? -1 : a.payDate > b.payDate ? 1 : 0; });
-    if (!cal.length) {
-      document.getElementById('incCal').innerHTML = '<div class="pv2-loading">앞으로 3개월 안에 예상되는 배당이 없습니다.</div>';
-    } else {
-      var byM = {}, order = [];
-      cal.forEach(function(c) { var m = c.payDate.slice(0, 7); if (!byM[m]) { byM[m] = []; order.push(m); } byM[m].push(c); });
-      var total = cal.reduce(function(s, c) { return s + c.amountKRW; }, 0);
-      var html = '<div class="pv2-note" style="margin:0 0 8px;">3개월 예상 합계 <b style="color:#2d2747;">' + incWon(total) + '원</b> · ' + cal.length + '건</div>';
-      order.forEach(function(m) {
-        var list = byM[m], sum = list.reduce(function(s, c) { return s + c.amountKRW; }, 0);
-        html += '<div class="inc-month"><div class="inc-mhead"><b>' + m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월</b><span>' + incWon(sum) + '원 · ' + list.length + '건</span></div>'
-          + '<table class="pv2-tbl" style="min-width:0;"><thead><tr><th class="l">지급(예상)</th><th class="l">종목</th><th>배당락</th><th>주당</th><th>예상 금액</th></tr></thead><tbody>'
+    var t0 = d.today || new Date().toISOString().slice(0, 10);
+    var months = [];
+    for (var mi = 0; mi < 4; mi++) {
+      var md = new Date(Date.UTC(+t0.slice(0, 4), +t0.slice(5, 7) - 1 + mi, 1));
+      months.push(md.toISOString().slice(0, 7));
+    }
+    var mLabel = function(m) { return m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월'; };
+    document.getElementById('incCalRange').textContent = mLabel(months[0]) + ' ~ ' + mLabel(months[3]) + ' 지급 예정';
+    var byM = {};
+    months.forEach(function(m) { byM[m] = []; });
+    cal.forEach(function(c) { var m = c.payDate.slice(0, 7); if (byM[m]) byM[m].push(c); });
+    incState.open = incState.open || {};
+    var total = cal.reduce(function(s, c) { return s + c.amountKRW; }, 0);
+    var html = '<div class="pv2-note" style="margin:0 0 8px;">예상 합계 <b style="color:#2d2747;">' + incWon(total) + '원</b> · ' + cal.length + '건 · 월을 누르면 종목별로 펼쳐집니다</div>';
+    months.forEach(function(m) {
+      var list = byM[m], sum = list.reduce(function(s, c) { return s + c.amountKRW; }, 0), open = !!incState.open[m];
+      html += '<div class="inc-month' + (open ? ' open' : '') + '"><div class="inc-mhead" onclick="incToggleMonth(\'' + m + '\')" title="눌러서 ' + (open ? '접기' : '펼치기') + '">'
+        + '<b><span class="inc-caret">' + (open ? '▼' : '▶') + '</span> ' + mLabel(m) + (m === months[0] ? ' <small style="color:#a0aec0;font-weight:400;">(남은 지급분)</small>' : '') + '</b>'
+        + '<span>' + incWon(sum) + '원 · ' + list.length + '건</span></div>';
+      if (open) {
+        html += !list.length ? '<div class="pv2-loading" style="padding:10px;">이 달에 예상되는 배당이 없습니다.</div>'
+          : '<table class="pv2-tbl" style="min-width:0;"><thead><tr><th class="l">지급(예상)</th><th class="l">종목</th><th>배당락</th><th>주당</th><th>예상 금액</th></tr></thead><tbody>'
           + list.map(function(c) {
             var cur = c.currency || 'KRW', perStr = cur === 'KRW' ? incWon(c.perShare) + '원' : Number(c.perShare).toFixed(4).replace(/0+$/, '').replace(/\.$/, '') + ' ' + cur;
             return '<tr><td class="l">' + c.payDate.slice(5).replace('-', '/') + '</td><td class="l"><b>' + pfxEsc(c.name || c.ticker) + '</b> <small style="color:#a0aec0;">' + pfxEsc(c.ticker) + '</small>'
               + (c.past ? ' <span class="pfx-tag" style="background:#fefcbf;color:#975a16;">배당락 지남</span>' : '') + '</td>'
               + '<td>' + c.exDate.slice(5).replace('-', '/') + '</td><td>' + perStr + '</td><td><b>' + incWon(c.amountKRW) + '</b></td></tr>';
-          }).join('') + '</tbody></table></div>';
-      });
-      html += '<div class="pv2-note">지난 배당 기록의 간격으로 추정한 일정입니다(예상). 금액은 최근 4번 주당 배당의 중앙값 × 지금 보유 수량, 세전. 지급일은 한국 월배당 배당락+3영업일, 한국 분기·반기 +50일, 해외 +1~5영업일로 어림합니다.</div>';
-      document.getElementById('incCal').innerHTML = html;
-    }
+          }).join('') + '</tbody></table>';
+      }
+      html += '</div>';
+    });
+    html += '<div class="pv2-note">지난 배당 기록의 간격으로 추정한 일정입니다(예상). 금액은 최근 4번 주당 배당의 중앙값 × 지금 보유 수량, 세전. 지급일은 한국 ETF·월배당 배당락+3영업일, 한국 주식 분기·반기 +50일, 해외 +1~5영업일로 어림합니다. 지급일이 기간 밖이면 그 다음 달에 나옵니다.</div>';
+    document.getElementById('incCal').innerHTML = html;
 
     // 배당의 질
     var q = d.quality || [];

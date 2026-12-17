@@ -8,7 +8,7 @@
  *   received : { thisYearGross, last12Gross, last12Net, last12Tax, monthly[{ month, gross, tax, net }] }
  *              — Ledger의 현금 배당 기록. gross = 세전(Dividend, 없으면 Price), tax = Tax+Charge, KRW 환산(거래일 환율)
  *   expectedAnnualKRW : 보유 종목 예상 연배당 합(세전, 최근 12개월 주당 배당 × 수량)
- *   calendar[] : 다음 90일 배당 일정(+ 배당락이 지나 지급을 기다리는 것)
+ *   calendar[] : 이번 달 ~ 3개월 뒤 달 말일까지 지급 예정 배당(+ 배당락이 지나 지급을 기다리는 것), payUntil
  *                { ticker, name, exDate, payDate, perShare, currency, qty, amountKRW, intervalDays, past }
  *   quality[]  : 보유 종목별 { ticker, name, divKRW(받은 배당), pnl(가격 손익), totalReturnKRW, lossOverDiv }
  * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -20,6 +20,8 @@ import { filterLedgerRows, ledgerColumns, mapLimit } from '@/lib/performance';
 import { fetchDivEvents, isKoreanCode, kstToday } from '@/lib/quotes';
 import { projectDividends } from '@/lib/dividendCalendar';
 import { POST as portfolioPOST } from '@/app/api/portfolio/route';
+
+const KR_ETF_NAME = /KODEX|TIGER|ACE|SOL|RISE|KBSTAR|HANARO|PLUS|ARIRANG|KOSEF|TIMEFOLIO|1Q|WON|BNK|에셋플러스|마이티|파워|히어로즈|ETF/i;
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -92,20 +94,22 @@ export async function POST(req: NextRequest) {
         totalReturnKRW: Math.round(i.totalReturnKRW || 0), lossOverDiv: (i.pnl || 0) < 0 && -(i.pnl || 0) > (i.divKRW || 0) }))
       .sort((a, b) => b.divKRW - a.divKRW);
 
+    // 캘린더 기간: 이번 달 ~ 3개월 뒤 달의 말일까지 지급되는 배당(12월이면 3월 말까지)
+    const payUntil = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 3, 0)).toISOString().slice(0, 10);
     const calendar: any[] = [];
     await mapLimit(items, 8, async it => {
       const t = String(it.ticker).toUpperCase().replace(/\.(KS|KQ)$/, '');
       const ev = await fetchDivEvents(t);
       if (!ev || !ev.events.length) return;
       const fx = it.marketValueFX > 0 ? it.marketValue / it.marketValueFX : 1;   // 현지통화 → KRW
-      projectDividends(ev.events, today, { korean: isKoreanCode(t) }).forEach(p => {
+      projectDividends(ev.events, today, { korean: isKoreanCode(t), etf: /etf|fund/i.test(String(it.assetType || '')) || KR_ETF_NAME.test(String(it.name || '')), payUntil }).forEach(p => {
         calendar.push({ ticker: t, name: it.name, currency: it.currency || 'KRW', qty: it.quantity, ...p,
           amountKRW: Math.round(p.perShare * it.quantity * fx) });
       });
     });
     calendar.sort((a, b) => (a.payDate < b.payDate ? -1 : a.payDate > b.payDate ? 1 : a.ticker < b.ticker ? -1 : 1));
 
-    return NextResponse.json({ success: true, today, received, expectedAnnualKRW, calendar, quality });
+    return NextResponse.json({ success: true, today, payUntil, received, expectedAnnualKRW, calendar, quality });
   } catch (e: any) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }

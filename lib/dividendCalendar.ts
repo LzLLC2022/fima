@@ -28,9 +28,10 @@ export type DivProjection = { exDate: string; payDate: string; perShare: number;
 
 export function projectDividends(
   events: { date: string; amount: number }[], today: string,
-  opts: { korean: boolean; horizonDays?: number; lookbackDays?: number },
+  opts: { korean: boolean; etf?: boolean; horizonDays?: number; lookbackDays?: number; payUntil?: string },   // payUntil: 이 날짜(포함)까지 지급되는 것만
 ): DivProjection[] {
   const horizon = opts.horizonDays ?? 90, lookback = opts.lookbackDays ?? 60;
+  const payEnd = opts.payUntil ? toUTC(opts.payUntil) : Infinity;
   const ev = Array.from(new Map(events.filter(e => e.amount > 0).map(e => [e.date, e])).values())
     .sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-8);
   if (ev.length < 2) return [];
@@ -44,7 +45,8 @@ export function projectDividends(
   const perShare = recent.length % 2 ? recent[(recent.length - 1) / 2] : (recent[recent.length / 2 - 1] + recent[recent.length / 2]) / 2;
 
   const payOf = (ex: number): number => {
-    if (opts.korean) return med <= 40 ? addBusinessDays(ex, 3) : nextWeekday(ex + 50 * DAY);
+    // 한국 ETF 분배금은 주기와 상관없이 기준일 뒤 며칠 안에 지급, 한국 주식 분기·반기 배당은 약 50일 뒤
+    if (opts.korean) return med <= 40 || opts.etf ? addBusinessDays(ex, 3) : nextWeekday(ex + 50 * DAY);
     return med <= 10 ? addBusinessDays(ex, 1) : addBusinessDays(ex, 5);
   };
 
@@ -54,15 +56,17 @@ export function projectDividends(
     const ex = toUTC(e.date);
     if (ex < t0 - lookback * DAY || ex > t0) continue;
     const pay = payOf(ex);
-    if (pay >= t0) out.push({ exDate: e.date, payDate: toKey(pay), perShare: e.amount, intervalDays: med, past: true });
+    if (pay >= t0 && pay <= payEnd) out.push({ exDate: e.date, payDate: toKey(pay), perShare: e.amount, intervalDays: med, past: true });
   }
   // 앞으로의 배당락
   let ex = toUTC(last.date);
   for (let i = 0; i < 200; i++) {
     ex = prevWeekday(toUTC(last.date) + med * DAY * (i + 1));
     if (ex <= t0) continue;
-    if (ex > t0 + horizon * DAY) break;
-    out.push({ exDate: toKey(ex), payDate: toKey(payOf(ex)), perShare, intervalDays: med, past: false });
+    if (opts.payUntil ? ex > payEnd : ex > t0 + horizon * DAY) break;
+    const pay = payOf(ex);
+    if (pay > payEnd) continue;
+    out.push({ exDate: toKey(ex), payDate: toKey(pay), perShare, intervalDays: med, past: false });
   }
   return out;
 }
