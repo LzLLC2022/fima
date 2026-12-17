@@ -548,7 +548,14 @@ export async function POST(req: NextRequest) {
         const fetchMonths = Math.max(15, analyzeMonths.length + 2);
         return {
           ticker: t,
-          data: await fetchMonthlyCloses(yahooTk, fetchMonths, endMonth || undefined).catch(() => [] as { month: string; close: number; adjClose: number }[]),
+          data: await (async () => {
+            const d = await fetchMonthlyCloses(yahooTk, fetchMonths, endMonth || undefined).catch(() => [] as { month: string; close: number; adjClose: number }[]);
+            // 한국 종목이 코스피(.KS)에 없으면 코스닥(.KQ)으로 재시도 (코스닥 종목 월말 평가 누락 방지)
+            if (d.length === 0 && yahooTk.endsWith('.KS')) {
+              return fetchMonthlyCloses(yahooTk.replace(/\.KS$/, '.KQ'), fetchMonths, endMonth || undefined).catch(() => [] as { month: string; close: number; adjClose: number }[]);
+            }
+            return d;
+          })(),
         };
       })),
       // 종목 현재가 (getStockPrice — portfolio 탭과 동일 방식)

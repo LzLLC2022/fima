@@ -471,14 +471,18 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Pr
   return out;
 }
 
-/** 종목 일별 시세: 한국 코드는 네이버, 그 외는 야후. 채권 ISIN은 null(거래 단가 사용) */
+/**
+ * 종목 일별 시세. 채권 ISIN은 null(거래 단가 사용).
+ * 한국 코드는 야후 .KS → .KQ 우선. 네이버 siseJson은 수정주가(분배금·주식배당을 과거로 소급 반영)라
+ * 원장 수량과 곱하면 과거 평가액이 낮아지므로, 야후에 없는 종목에만 쓴다.
+ */
 export async function fetchTickerDaily(ticker: string, from: string): Promise<PriceSeries | null> {
   if (isKoreanBondISIN(ticker)) return null;
   if (isKoreanStockCode(ticker)) {
     const code = ticker.split('.')[0];
-    const nv = await fetchNaverDaily(code, from);
-    if (nv) return nv;
-    return (await fetchYahooDaily(`${code}.KS`, from)) || (await fetchYahooDaily(`${code}.KQ`, from));
+    return (await fetchYahooDaily(`${code}.KS`, from))
+      || (await fetchYahooDaily(`${code}.KQ`, from))
+      || (await fetchNaverDaily(code, from));
   }
   return fetchYahooDaily(ticker, from);
 }
