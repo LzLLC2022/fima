@@ -1,6 +1,6 @@
 # CodeGuide - fima (FiMa-Inv 투자 관리)
 
-> **최종 갱신: 2026-12-17** — 메뉴 개편 1~3단계(8개 탭, 점검 알림, 성과·배당·연금·리밸런싱 개편) 반영.
+> **최종 갱신: 2026-12-17** — 메뉴 개편 1~3단계(8개 탭, 점검 알림, 성과·배당·연금·리밸런싱 개편), 리밸런싱 현금 행·포트폴리오 최근 매매 반영.
 > 개편 계획은 [docs/fima_메뉴개편_상세기획서.md](docs/fima_메뉴개편_상세기획서.md), 날짜별 작업 기록은 [docs/work-history/](docs/work-history/)에 있습니다.
 
 > 2026-05-26 변경: bookkeeping 백엔드가 [bookkeeping 저장소](https://github.com/LzLLC2022/bookkeeping)로 분리되었습니다.
@@ -197,11 +197,11 @@ fima/
 | 영역 | 주요 함수 / 요소 |
 |---|---|
 | 새 화면 전환 | `?v2` 처리(`localStorage.fimaV2`), `applyV2Layout()` — 블록을 시장·배당·연금·거래 탭으로 옮김, `switchTab(tab)` 감싸기(맨 마지막 감싸기에서 탭별 로딩) |
-| 홈 | `loadHome`, `renderHome`, `homeAlertGo`/`homeAlertHide`(7일 숨김), `loadHomeMarketLine` |
-| 포트폴리오 | `#pfxCard`, `pfx*` 함수(통합 보유표·묶음·정렬·필터·행 펼침), `openHoldingsModal`(자산군 분류) |
+| 홈 | `loadHome`, `renderHome`, `homeAlertGo`/`homeAlertHide`(7일 숨김), `loadHomeMarketLine`(KOSPI·S&P500·NASDAQ100·USD/KRW·공포탐욕 — 지수는 `list` 배열에 `[이름, 야후 티커]`로 추가) |
+| 포트폴리오 | `#pfxCard`, `pfx*` 함수(통합 보유표·묶음·정렬·필터·행 펼침), `openHoldingsModal`(자산군 분류). 행 펼침 '최근 매매'는 `pfxLoadTrades(ticker, account)` — **Buy·Sell만** 최근 5건, 조회 조건의 계좌(계좌별 묶음이면 그 행의 `_account`)로 거름, 캐시 키 `티커|계좌` |
 | 성과 | `pv2Load`, `pv2SetPeriod`, `pv2Render`, `pv2RenderChart`, `pv2RenderFlow`, `pv2LoadContrib` |
 | 배당·연금 | `incLoad`, `incRender`, `incSetTarget`, `incToggleMonth`, `pensionSrvLoad`/`pensionSrvSave` |
-| 리밸런싱 | `rbx*` — `rbxLoadTargets`, `rbxRender`(①~③), `rbxRenderOrders`(④ 주문 목록) |
+| 리밸런싱 | ② 표 `renderRebalanceTable`/`recalcRebalance`/`saveRbTargets`(기존 코드, 현금 행은 `rbEnsureCashItem`·`rbCashActHtml`), `rbx*` — `rbxRegionData`(계좌·지역 보유·현금), `rbxLoadTargets`, `rbxRender`(①·③), `rbxRenderOrders`(④ 주문 목록) |
 | 관심종목 | `loadWatchlistData`, `renderWatchlist`, `wlBuyCell`, `openWlEdit`/`saveWlEdit` |
 | 계좌 선택 | 홈 `#homeFilter`, 성과 `#perfFilter`, 배당 `#incFilter` — `v2SetPfAccount(v)`가 성과·배당 두 탭을 함께 바꿈 |
 
@@ -220,7 +220,7 @@ fima/
 | `Ledger` | 거래 원장 | 사용자 |
 | `Master` | 계좌·지역·통화·PIN·Email + **끝 열에 설정값**(텔레그램, 점검 기준값, 연금·배당 목표) | 사용자 (열은 앱이 추가) |
 | `Favorate` | 관심종목 `Group·Region·Ticker·BuyPrice·Memo` | 앱(첫 추가 시), BuyPrice·Memo 열도 앱이 추가 |
-| `Rebalancing` | 종목별 목표 비중 | 사용자 (시트가 있어야 저장됨) |
+| `Rebalancing` | 종목별 목표 비중 `Region·Ticker·Name·연배당주기·연배당횟수·구성비중(%)`. 지역마다 `CASH` 행(현금 목표) 가능 | 사용자 (시트가 있어야 저장됨). CASH 행은 앱이 첫 저장 때 추가 |
 | `Targets` | 자산군 목표 `Account·Region·AssetClass·TargetPct·BandPct` | 앱(첫 저장) |
 | `Holdings` | 종목별 자산군·전략 태그·목표가·손절가·메모 | 앱(첫 저장) |
 | `LabAssets` | 부동산·부채 등 자산 현황 | 앱(첫 저장) |
@@ -476,11 +476,17 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 | 카드 | 내용 |
 |---|---|
 | ① 자산군 목표 | Targets 시트. 현재·목표·밴드·차이 막대, 종목 목표 합계와 비교, '종목 목표를 자산군 목표에 맞추기'(같은 비율로 조정) |
-| ② 종목 목표 | 기존 리밸런싱 표(Rebalancing 시트) |
-| ③ 투입 현금 | 보유 현금 + 추가 투자 금액(`#rbxExtra`) − 현금 목표 = 투입 가능 금액. 리밸런싱 금액 = 지역 통화 보유 평가액 + 현금 + 추가 투자 |
+| ② 종목 목표 | Rebalancing 시트. **현재비중·목표비중·배분 금액 모두 리밸런싱 금액(종목 평가액 + 현금 + 추가 투자) 기준**. 맨 아래 💵 현금 행(`CASH`) — 주문 후 남길 현금 목표, '투입'(매수에 쓰일 현금)/'확보'(매도로 마련할 현금). 종목 목표 + 현금 목표 = 100% |
+| ③ 투입 현금 | 보유 현금 + 추가 투자 금액(`#rbxExtra`) − 현금 목표 = 투입 가능 금액. **현금 목표는 ② 현금 행 값**(① 현금 자산군 목표와 다르면 표시). 리밸런싱 금액 = 지역 통화 보유 평가액 + 현금 + 추가 투자 |
 | ④ 주문 목록 | 밴드를 벗어난 종목만(체크하면 전체), 매도 먼저. 매수 예산 = `cash + extra − 현금목표 + 매도대금`, 넘으면 매수 수량을 비율로 줄임. 정수 주, USA는 환전 필요액, 복사·엑셀 |
 
 > 예상 비용(수수료·세금)은 사용자 요청으로 넣지 않습니다(2026-12-17).
+
+**현금 행 저장 흐름**: 시트에 CASH 행이 없으면 `rbEnsureCashItem()`이 목표 0%의 가상 행(`_virtual: true`)을 `rbSheetItems`와 `rbAddedItems`에 넣습니다 → 💾 저장 때 `newItems`로 시트에 추가 → 저장 성공 시 `_virtual` 제거, 이후에는 `items`(수정)로 보냅니다. 다시 불러오면 이전 계좌·지역의 가상 행은 `rbAddedItems`에서 빠집니다.
+
+**`/api/rebalancing/save`**: 수정·삭제는 요청의 `region`과 같은 지역 행만 찾습니다(지역마다 CASH 행이 있어도 섞이지 않게).
+
+> ⚠️ **알려진 차이**: 홈 '목표비중 이탈' 알림([lib/alerts.ts](lib/alerts.ts) 3번 규칙)은 아직 **현금을 뺀 목표 종목 평가액 합**을 분모로 씁니다. ② 표(현금 포함)와 기준이 달라, 현금 목표를 넣으면 종목들이 실제보다 높게 이탈한 것으로 보일 수 있습니다. 또 알림은 계좌를 나누지 않고 지역 전체로 계산합니다.
 
 ### 6-14. 관심종목 열 (3단계 L)
 
@@ -613,6 +619,9 @@ README의 'Account Owner 추가 방법' 참고. 요약: `OWNER_CONFIG`에 추가
 | **같은 이름 함수·핸들러 충돌 (fima.html)** | 뒤에 정의된 것이 이김. 2026-12-17 실험실 세금 표가 `_pfTaxSelectYear`를 덮어써 보이는 표 대신 숨은 표가 바뀌던 사례 → `_labPfTaxSelectYear`로 분리 |
 | **새 화면 카드가 기존 화면에 보임 / 반대** | `.v2-only` 누락, 또는 `applyV2Layout()`이 블록을 옮기기 전에 렌더링. `?v2=0`과 기본 화면 둘 다 확인 |
 | **변경 후 즉시 반영 안 됨** | Vercel은 캐시 사용. 강제 새로고침(Ctrl+F5) 또는 fima.html 끝에 `?v=날짜` 쿼리 붙이는 패턴 권장 |
+| **main에 올렸는데 운영이 그대로 (Vercel 'success')** | dev 푸시로 같은 커밋의 Preview 배포만 생기고 main 푸시의 Production 배포가 안 만들어지는 경우가 있음(2026-12-17, 5b37b9e). GitHub API `repos/<저장소>/deployments`에서 해당 커밋에 `Production`이 있는지 확인 → 없으면 빈 커밋(`git commit --allow-empty`)을 dev → main으로 올려 다시 배포. 배포 확인은 새 코드에만 있는 문자열을 `curl`로 찾기 |
+| **배당·분할 행이 '0주 0'으로 보임** | Ledger의 Dividend 행은 금액이 Dividend 열에 있고 Quantity·Price가 빔. 거래 목록을 보여 줄 때 거래 유형별로 열을 고르거나, 매매만 보여 줄 곳은 Buy·Sell로 거르기 |
+| **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지 확인. 리밸런싱 ②·③·④는 현금 포함(2026-12-17 통일), 홈 이탈 알림은 아직 현금 제외 |
 
 ---
 
