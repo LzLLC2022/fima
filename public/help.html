@@ -178,13 +178,17 @@
     <div class="sidebar-title">목차</div>
     <a href="#login">🔐 로그인</a>
     <a href="#accountowner">👤 AccountOwner 전환</a>
-    <a href="#overview">📊 조회 &gt; 현황</a>
-    <a href="#query">🔍 조회 &gt; 거래 조회</a>
-    <a href="#portfolio">📈 조회 &gt; 리포트</a>
-    <a href="#rebalance">⚖️ 조회 &gt; 리밸런싱</a>
-    <a href="#watchlist">👀 조회 &gt; 관심종목</a>
+    <a href="#menu">🧭 메뉴 구성</a>
     <hr class="sidebar-divider">
-    <a href="#input">✏️ 입력관리 &gt; 거래 입력</a>
+    <a href="#home">🏠 홈</a>
+    <a href="#portfolio">💼 포트폴리오</a>
+    <a href="#perf">📈 성과</a>
+    <a href="#income">💰 배당·연금</a>
+    <a href="#rebalance">⚖️ 리밸런싱</a>
+    <a href="#watchlist">⭐ 관심종목</a>
+    <a href="#market">🌐 시장</a>
+    <a href="#query">🔍 거래</a>
+    <a href="#input">✏️ 거래 입력</a>
     <hr class="sidebar-divider">
     <a href="#change-info">⚙️ 정보 변경 (PIN · E-Mail · 텔레그램)</a>
     <a href="#stockpopup">🪟 종목 정보 팝업</a>
@@ -239,8 +243,8 @@
         <div class="sub">
           <div class="sub-title">🔄 전환 동작</div>
           <ul class="info-list">
-            <li><span class="dot"></span>드롭다운에서 다른 AccountOwner를 선택하면 현황·거래 조회·리포트·리밸런싱 탭의 <b>이전 결과가 즉시 초기화</b>됩니다.</li>
-            <li><span class="dot"></span>이후 각 탭에서 조회 버튼을 누르면 선택한 AccountOwner의 데이터만 표시됩니다.</li>
+            <li><span class="dot"></span>드롭다운에서 다른 AccountOwner를 선택하면 모든 탭의 <b>이전 결과가 초기화</b>되고, 계좌 선택도 '전체'로 돌아갑니다.</li>
+            <li><span class="dot"></span>이후 각 탭을 열면 선택한 AccountOwner의 데이터로 다시 불러옵니다.</li>
             <li><span class="dot"></span>거래 입력 시에도 드롭다운에서 선택된 AccountOwner가 Ledger에 자동으로 기록됩니다.</li>
           </ul>
         </div>
@@ -252,175 +256,165 @@
       </div>
     </div>
 
-    <!-- 현황 -->
-    <div class="section" id="overview">
+    <!-- 메뉴 구성 -->
+    <div class="section" id="menu">
       <div class="section-header">
-        <span class="section-icon">📊</span>
-        <h2>조회 &gt; 현황 <span class="badge badge-view">조회 탭</span></h2>
+        <span class="section-icon">🧭</span>
+        <h2>메뉴 구성 (8개 탭)</h2>
       </div>
       <div class="section-body">
-        <p>보유 자산의 현재 상태를 한눈에 확인하는 메인 화면입니다. 상단 <b>새로고침</b> 버튼을 누르면 최신 시세를 반영한 평가액을 조회합니다.</p>
-
-        <div class="sub">
-          <div class="sub-title">🔎 조회 조건</div>
-          <ul class="info-list">
-            <li><span class="dot"></span><b>Account Owner</b> — 복수의 계좌 소유자가 있을 때 특정 소유자만 필터링합니다.</li>
-            <li><span class="dot"></span><b>Account</b> — 일반, 연금, IRP 등 계좌 유형별로 필터링합니다.</li>
-          </ul>
+        <p>로그인하면 화면 위쪽에 탭 8개가 한 줄로 보입니다. 각 탭은 질문 하나에 답하도록 나뉘어 있습니다.</p>
+        <table class="field-table">
+          <tr><th>탭</th><th>답하는 질문</th></tr>
+          <tr><td><b>홈</b></td><td>지금 자산은 얼마이고, 오늘 점검할 일이 있나</td></tr>
+          <tr><td><b>포트폴리오</b></td><td>무엇을 얼마나 갖고 있고, 각각 얼마를 벌었나</td></tr>
+          <tr><td><b>성과</b></td><td>기간별 수익률은 얼마이고, 무엇이 수익을 만들었나</td></tr>
+          <tr><td><b>배당·연금</b></td><td>배당을 얼마나 받았고 앞으로 얼마나 받나, 연금은 충분한가</td></tr>
+          <tr><td><b>리밸런싱</b></td><td>목표 비중에 맞추려면 무엇을 몇 주 사고팔아야 하나</td></tr>
+          <tr><td><b>관심종목</b></td><td>관심 종목이 살 만한 가격에 왔나</td></tr>
+          <tr><td><b>시장</b></td><td>시장 지수·환율·공포탐욕 지수·대가의 포트폴리오</td></tr>
+          <tr><td><b>거래</b></td><td>거래 기록 조회와 새 거래 입력</td></tr>
+        </table>
+        <div class="note">
+          <span class="note-icon">ℹ️</span>
+          <span>예전 화면이 필요하면 주소 끝에 <code>?v2=0</code>을 붙여 여세요(화면 아래 '새 화면으로' 링크로 돌아옵니다). 예전 화면은 확인이 끝나면 정리할 예정입니다.</span>
         </div>
-
-        <div class="sub">
-          <div class="sub-title">💰 현금 / 입출금 현황</div>
-          <p>계좌별 순투자액(입금 − 출금)과 현금 잔액을 표시합니다.</p>
+        <div class="tip">
+          <span class="tip-icon">💡</span>
+          <span><b>금액 기준</b> — 배당은 세전(세금 빼기 전), 총수익은 '평가손익 + 받은 배당'(이미 판 종목의 실현손익은 넣지 않음)입니다. 해외 자산은 원화로 환산해 보여 줍니다.</span>
         </div>
+      </div>
+    </div>
 
+    <!-- 홈 -->
+    <div class="section" id="home">
+      <div class="section-header">
+        <span class="section-icon">🏠</span>
+        <h2>홈 <span class="badge badge-view">탭</span></h2>
+      </div>
+      <div class="section-body">
+        <p>처음 열리는 화면입니다. 위쪽 <b>계좌</b>를 고르면 그 계좌 기준으로 바뀝니다(계좌가 하나면 선택 칸은 숨겨집니다).</p>
         <div class="sub">
-          <div class="sub-title">🌏 Region 그룹핑</div>
-          <p>Stock(ETF) 현황 테이블의 종목은 <b>Region별로 묶어서</b> 표시됩니다. Region 헤더 행을 클릭하면 해당 그룹의 종목 목록을 <b>접거나 펼칠</b> 수 있습니다. (▼ 펼침 / ▶ 접힘)</p>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">📋 Stock(ETF) 현황 테이블</div>
+          <div class="sub-title">📌 구성</div>
           <table class="field-table">
-            <tr><th>컬럼</th><th>설명</th></tr>
-            <tr><td><b>종목명 / 티커</b></td><td>클릭하면 <a href="#stockpopup">종목 정보 팝업</a>이 열립니다.</td></tr>
-            <tr><td><b>매입단가</b></td><td>평균 매입단가. 두 번째 줄: 매입단가 기준 연배당률.</td></tr>
-            <tr><td><b>현재가</b></td><td>Yahoo Finance 실시간 시세. 두 번째 줄: 현재가 기준 연배당률.</td></tr>
-            <tr><td><b>수량</b></td><td>현재 보유 수량.</td></tr>
-            <tr><td><b>매입금액</b></td><td>각 매수 거래의 <b>거래일 환율로 환산 후 소수점 버림(floor)</b>한 KRW를 정수 누적. 매도 비례 차감 반영.</td></tr>
-            <tr><td><b>평가금액</b></td><td>현재가 × 수량을 현재(또는 기준일) 환율로 환산 후 floor.</td></tr>
-            <tr><td><b>손익 / 수익률</b></td><td>평가금액 − 매입금액 및 수익률(%).</td></tr>
-            <tr><td><b>누적배당금</b></td><td>각 배당 지급일 환율로 환산 후 floor 누적한 KRW 합계.</td></tr>
+            <tr><th>영역</th><th>설명</th></tr>
+            <tr><td><b>금융자산</b></td><td>주식·펀드·채권·현금 평가액 합계와 오늘 변동. 누르면 포트폴리오 탭으로 이동.</td></tr>
+            <tr><td><b>총수익</b></td><td>평가손익 + 받은 배당, 원금 대비 %.</td></tr>
+            <tr><td><b>올해 수익률 (TWR)</b></td><td>입출금 영향을 뺀 올해 수익률과 KOSPI 대비 차이. 누르면 성과 탭으로 이동.</td></tr>
+            <tr><td><b>🔎 점검 필요</b></td><td>아래 '점검 알림 규칙'에 걸린 항목. 항목을 누르면 관련 탭으로 이동.</td></tr>
+            <tr><td><b>🧩 자산군 배분</b></td><td>현금·성장주·지수·인컴/커버드콜·채권 비중 막대. <b>분류하기</b>로 종목의 자산군을 바꿀 수 있습니다(Holdings 시트에 저장).</td></tr>
+            <tr><td><b>자산 현황</b></td><td>부동산·부채까지 포함한 순자산(자산 및 부채정보 관리).</td></tr>
+            <tr><td><b>시장 한 줄</b></td><td>주요 지수 요약. 누르면 시장 탭으로 이동.</td></tr>
           </table>
         </div>
-
         <div class="sub">
-          <div class="sub-title">🏦 Bond(채권) 현황 테이블</div>
-          <p>채권 종목은 표면이율·만기일 기준으로 만기수령액, 만기손익, 만기수익률을 추가로 표시합니다.</p>
+          <div class="sub-title">🚨 점검 알림 규칙</div>
+          <table class="field-table">
+            <tr><th>알림</th><th>기준(기본값)</th></tr>
+            <tr><td><b>단일 종목 집중</b></td><td>한 종목이 금융자산의 20% 초과</td></tr>
+            <tr><td><b>현금 과다·부족</b></td><td>현금 비중이 목표 ±10%p 밖(목표가 없으면 25% 초과)</td></tr>
+            <tr><td><b>목표비중 이탈</b></td><td>종목이 리밸런싱 목표에서 ±5%p 넘게 벗어남</td></tr>
+            <tr><td><b>매수 희망가 도달</b></td><td>관심종목 현재가가 매수 희망가 이하</td></tr>
+            <tr><td><b>목표가·손절가 도달</b></td><td>Holdings 시트에 넣은 목표가 이상 / 손절가 이하</td></tr>
+            <tr><td><b>배당보다 큰 가격 손실</b></td><td>가격 손실이 받은 배당보다 커서 총수익이 마이너스</td></tr>
+            <tr><td><b>배당률 이상</b></td><td>배당률 50% 초과(원금이 배당으로 돌아오는 구조일 수 있음)</td></tr>
+            <tr><td><b>배당락 예상</b></td><td>보유 종목의 다음 배당락일이 며칠 안으로 다가옴</td></tr>
+            <tr><td><b>52주 저점 근처</b></td><td>현재가가 52주 범위 하위권</td></tr>
+          </table>
+          <p style="margin-top:8px;">기준값은 Master 시트의 <code>TargetCashPct</code>, <code>CashBandPct</code>, <code>CashMaxPct</code>, <code>ConcentrationPct</code>, <code>DriftBandPct</code> 열에서 바꿀 수 있습니다(비어 있으면 기본값).</p>
         </div>
       </div>
     </div>
 
-    <!-- 거래 조회 -->
-    <div class="section" id="query">
-      <div class="section-header">
-        <span class="section-icon">🔍</span>
-        <h2>조회 &gt; 거래 조회 <span class="badge badge-view">조회 탭</span></h2>
-      </div>
-      <div class="section-body">
-        <p>Google Sheets Ledger에 기록된 거래 내역을 조회·수정·삭제하는 화면입니다.</p>
-
-        <div class="sub">
-          <div class="sub-title">🔎 조회 조건</div>
-          <ul class="info-list">
-            <li><span class="dot"></span><b>기간</b> — 시작일 / 종료일로 범위 지정.</li>
-            <li><span class="dot"></span><b>Account</b> — 계좌 유형 필터.</li>
-            <li><span class="dot"></span><b>Ticker</b> — 특정 종목코드로 검색.</li>
-            <li><span class="dot"></span><b>Trade</b> — Buy / Sell / Dividend 등 거래 유형 필터.</li>
-          </ul>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">🔎 행 클릭 → 거래 상세조회 모달</div>
-          <p>표에서 좁은 컬럼 때문에 잘려 보이는 값(긴 Comment, Account Owner 등)이나 외화 거래의 KRW 환산값을 한번에 확인할 수 있도록, <b>결과 행을 클릭</b>하면 상세 모달이 열립니다.</p>
-          <ul class="info-list" style="margin-top:8px;">
-            <li><span class="dot"></span><b>전체 필드 표시</b> — 헤더 기반으로 시트의 모든 컬럼(표에 안 보이는 것 포함)을 거래 기본정보 · 종목정보 · 거래금액 · 매입정보 · 메모 섹션으로 그룹핑하여 표시.</li>
-            <li><span class="dot"></span><b>외화 거래 KRW 환산</b> — Region이 KRW가 아닌 거래는 Price · 합계(Price × Qty) · Dividend · Tax · Charge에 현지통화 값과 함께 <code>≈ X KRW</code> 환산값을 병기.</li>
-            <li><span class="dot"></span><b>수정/삭제 버튼 분리</b> — 행 끝의 ✏️ 수정 / 🗑 삭제 버튼 클릭은 상세 모달로 이어지지 않고 기존대로 동작합니다.</li>
-            <li><span class="dot"></span><b>상세 → 수정 바로가기</b> — 상세 모달 푸터의 ✏️ 수정 버튼으로 같은 행을 바로 수정 모달로 이어서 열 수 있습니다.</li>
-          </ul>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">➕ 거래입력 팝업 (조회 결과에서 바로 입력)</div>
-          <p>조회를 한 번이라도 실행하면 조회 조건 우측에 <b>➕ 거래입력</b> 버튼이 노출됩니다. 이 버튼은 <b>입력관리 &gt; 거래 입력</b> 화면을 그대로 팝업으로 띄워, 탭 이동 없이 신규 거래를 기록할 수 있게 합니다.</p>
-          <ul class="info-list" style="margin-top:8px;">
-            <li><span class="dot"></span><b>동일한 입력 UX</b> — 콤마 자동 포맷 · KRW 환산 뱃지 · 환전 옵션 · 미리보기 모달 등 거래 입력 탭의 모든 기능을 그대로 사용합니다.</li>
-            <li><span class="dot"></span><b>저장 후 자동 새로고침</b> — 팝업에서 저장이 완료되면 팝업이 닫히고 거래조회 목록이 즉시 재조회되어, 방금 저장한 거래가 결과에 반영됩니다.</li>
-            <li><span class="dot"></span><b>Account Owner 자동 적용</b> — 현재 상단 드롭다운에서 선택된 AccountOwner가 그대로 저장됩니다.</li>
-          </ul>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">✏️ 수정 / 🗑 삭제</div>
-          <p>조회 결과 각 행의 <b>수정</b> 버튼을 누르면 수정 모달이 열립니다. 거래 입력 화면과 동일한 UX로 통일되어 있습니다:</p>
-          <ul class="info-list" style="margin-top:8px;">
-            <li><span class="dot"></span><b>세자리 콤마 자동 포맷</b> — 모든 숫자 입력(Price/Currency/Quantity/Dividend/Tax/Charge/Purchase 등)에 입력 즉시 천단위 콤마가 들어갑니다.</li>
-            <li><span class="dot"></span><b>외화 거래 KRW 환산 뱃지</b> — 환율(Currency)이 입력되어 있고 Region이 KRW가 아니면 Price·Dividend·Tax·Charge 옆에 <code>≈ XXX KRW</code> 뱃지가 표시됩니다.</li>
-            <li><span class="dot"></span><b>💱 세금 KRW로 입력 토글</b> — 해외 거래는 Tax 필드 아래에 토글이 표시되어, KRW로 출금된 세금을 직접 입력하면 저장 시 외화로 자동 역산됩니다.</li>
-            <li><span class="dot"></span><b>저장 전 확인 미리보기</b> — <b>저장</b> 클릭 시 즉시 저장되지 않고 입력 화면과 동일한 미리보기 모달이 떠서 거래 기본정보/종목정보/거래내용을 확인할 수 있고, <b>확인 저장</b>을 한 번 더 눌러야 실제 시트에 반영됩니다.</li>
-            <li><span class="dot"></span><b>Account Owner 필수</b> — 저장·수정 모두 Account Owner가 비어 있으면 차단됩니다. 빈 값으로 입력된 과거 행을 수정할 때는 원본 값이 자동으로 유지됩니다.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- 리포트 -->
+    <!-- 포트폴리오 -->
     <div class="section" id="portfolio">
       <div class="section-header">
-        <span class="section-icon">📈</span>
-        <h2>조회 &gt; 리포트 <span class="badge badge-view">조회 탭</span></h2>
+        <span class="section-icon">💼</span>
+        <h2>포트폴리오 <span class="badge badge-view">탭</span></h2>
       </div>
       <div class="section-body">
-        <p>포트폴리오 성과를 다양한 차트와 테이블로 분석하는 화면입니다. Account Owner별로 확인할 수 있습니다.</p>
-
+        <p>보유 종목·펀드·채권을 한 표로 보여 줍니다. 위쪽 <b>조회 조건</b>(계좌·기준일)은 처음에 접혀 있습니다.</p>
         <div class="sub">
-          <div class="sub-title">🗂 포트폴리오 요약 카드</div>
+          <div class="sub-title">📋 보유 표</div>
           <ul class="info-list">
-            <li><span class="dot"></span><b>순 투자액</b> — 입금액 − 출금액 합계.</li>
-            <li><span class="dot"></span><b>평가액</b> — 현재 보유 자산 시장가치 합계 (KRW).</li>
-            <li><span class="dot"></span><b>평가 손익 / 수익률</b> — 평가액 − 순투자액.</li>
+            <li><span class="dot"></span><b>열</b> — 종목, 수량, 평균단가, 현재가, 평가액, 비중, 평가손익, 받은 배당, 총수익(평가손익+배당), YTD 등.</li>
+            <li><span class="dot"></span><b>묶음</b> — 지역·계좌·자산군별로 묶거나 묶지 않고 볼 수 있습니다. 열 제목을 누르면 정렬, 필터로 일부만 볼 수 있습니다.</li>
+            <li><span class="dot"></span><b>행 펼침</b> — 행을 누르면 매수일, 52주 범위, 배당락일 등 상세가 펼쳐집니다. 채권은 만기일(D-n), 원금, 남은 쿠폰, 만기 수령액, 만기 손익을 함께 보여 줍니다.</li>
+            <li><span class="dot"></span><b>YTD</b> — 올해 첫 거래일 종가 대비. 올해 산 종목은 '매수 후' 수익률로 표시합니다.</li>
           </ul>
         </div>
-
-        <div class="sub">
-          <div class="sub-title">📅 기간별 손익 (YTD / MTD / Daily)</div>
-          <ul class="info-list">
-            <li><span class="dot"></span><b>YTD</b> — 연초(1월 1일) 이후 손익.</li>
-            <li><span class="dot"></span><b>MTD</b> — 월초(1일) 이후 손익.</li>
-            <li><span class="dot"></span><b>Daily</b> — 전일 종가 대비 손익.</li>
-          </ul>
+        <div class="note">
+          <span class="note-icon">ℹ️</span>
+          <span>현금 잔고(지역·통화별)는 보유 표 아래에 있습니다. 종목명을 누르면 종목 정보 팝업이 열립니다.</span>
         </div>
+      </div>
+    </div>
 
+    <!-- 성과 -->
+    <div class="section" id="perf">
+      <div class="section-header">
+        <span class="section-icon">📈</span>
+        <h2>성과 <span class="badge badge-view">탭</span></h2>
+      </div>
+      <div class="section-body">
+        <p>위쪽 <b>계좌</b>를 고르면 바로 다시 계산합니다(배당·연금 탭과 같은 계좌 값을 씁니다). 기간은 1M·3M·YTD(올해)·1Y·3Y·전체·직접 입력 중에서 고릅니다.</p>
         <div class="sub">
-          <div class="sub-title">📉 월별 누적 수익률 비교 차트</div>
-          <p>포트폴리오와 KOSPI·S&P500·NASDAQ을 분석 시작 첫 월 기준 누적 등락률로 비교합니다. 우상단 버튼으로 각 라인을 표시/숨김 토글할 수 있습니다.</p>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">💰 월별 수익금액 차트</div>
-          <p>매월 손익 변동금액(만원 단위)을 바 차트로 표시합니다. 파란색: 수익, 빨간색: 손실.</p>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">🎁 월별 배당금 현황</div>
-          <p>연도별·월별 수령 배당금을 표시합니다. 올해 미수령 달은 <b>예상 배당 행</b>에 Yahoo Finance 주당월배당 × 현재수량으로 예측값(보라색 이탤릭)을 표시합니다.</p>
-          <div class="note">
-            <span class="note-icon">ℹ️</span>
-            <span>한국 ETF의 경우 Yahoo Finance에 기준일(record date) 기준으로 배당 데이터가 저장되어 있어, 실제 지급월(기준일 +2개월)로 자동 보정됩니다.</span>
-          </div>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">🌏 Region 그룹핑</div>
-          <p>보유 종목별 수익률 테이블도 <b>Region별로 묶어서</b> 표시됩니다. Region 헤더 행을 클릭하면 접기/펼치기가 가능합니다.</p>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">📋 보유 종목별 수익률 테이블</div>
-          <p>해외주식(USD 등)은 각 셀에 <b>현지통화 값 / KRW 환산값 / 단가·수량</b>을 함께 표시합니다. 한국 종목은 KRW 환산 라인이 생략됩니다.</p>
+          <div class="sub-title">📌 구성</div>
           <table class="field-table">
-            <tr><th>컬럼</th><th>설명</th></tr>
-            <tr><td><b>종목명 / 티커</b></td><td>클릭 시 종목 정보 팝업 열림.</td></tr>
-            <tr><td><b>매입금액</b></td><td>1줄: 현지통화 매입금액 / 2줄(해외): KRW 환산 / 3줄: 매입단가 × 수량. KRW 환산은 <b>각 매수 거래일의 환율로 환산 후 소수점 버림(floor) 누적</b>한 값입니다.</td></tr>
-            <tr><td><b>평가금액</b></td><td>1줄: 현지통화 평가금액 / 2줄(해외): KRW 환산 (현재 환율 기준) / 3줄: 현재가 × 수량.</td></tr>
-            <tr><td><b>손익</b></td><td>1줄: 현지통화 손익 (평가 − 매입) / 2줄(해외): KRW 환산 손익. 양수: 빨강(#c53030), 음수: 보라(#7c6ce0).</td></tr>
-            <tr><td><b>투자수익률</b></td><td>1줄: <b>현지통화 기준</b>(환율 효과 제외, 순수 가격 변동) / 2줄(해외): <b>KRW 기준</b>(FX 효과 포함). 두 값의 차이가 곧 환율 변동분.</td></tr>
-            <tr><td><b>누적배당금</b></td><td>1줄: 현지통화 배당 누계 / 2줄(해외): KRW 환산 (각 배당 지급일 환율로 환산 후 floor 누적). 한국 종목은 KRW만 표시.</td></tr>
-            <tr><td><b>YTD (연간수익률)</b></td><td>연초(1월 1일) 대비 수익률. 두 번째 줄: <b>연초가 → 현재가</b> (기준가·현재가 표시).</td></tr>
-            <tr><td><b>MTD (월간수익률)</b></td><td>월초(1일) 대비 수익률. 두 번째 줄: <b>월초가 → 현재가</b> (기준가·현재가 표시).</td></tr>
+            <tr><th>영역</th><th>설명</th></tr>
+            <tr><td><b>수익률 타일</b></td><td>시간가중수익률(TWR), 연환산 내부수익률(XIRR), 벤치마크 대비.</td></tr>
+            <tr><td><b>자산 변화 브리지</b></td><td>기간 시작 평가액 → 순입금 → 가격 변동 → 배당 → 기간 끝 평가액.</td></tr>
+            <tr><td><b>📈 누적 수익률 비교</b></td><td>내 TWR과 벤치마크(KOSPI·S&amp;P500·NASDAQ 등, 칩으로 선택) 선 그래프.</td></tr>
+            <tr><td><b>🧱 월별 자산 변화 분해</b></td><td>월마다 순입금·가격·배당을 쌓은 막대와 표.</td></tr>
+            <tr><td><b>🏅 종목별 기여</b></td><td>선택 기간에 수익을 가장 많이 만든 종목과 깎은 종목 각 5개.</td></tr>
           </table>
-          <p>표 맨 아래에는 모든 종목의 <b>KRW 합계 행</b>이 표시됩니다 — 매입금액·평가금액·손익·투자수익률·누적배당금 5개 컬럼의 합계 (연간/월간 수익률은 합산 무의미하여 "-").</p>
+        </div>
+        <div class="tip">
+          <span class="tip-icon">💡</span>
+          <span><b>TWR</b>은 입출금 시점의 영향을 뺀 운용 수익률, <b>XIRR</b>은 돈을 넣고 뺀 시점까지 반영한 내 실제 수익률입니다. 일별 값은 하루 한 번 미리 계산해 _PerfDaily 시트에 저장해 둡니다.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 배당·연금 -->
+    <div class="section" id="income">
+      <div class="section-header">
+        <span class="section-icon">💰</span>
+        <h2>배당·연금 <span class="badge badge-view">탭</span></h2>
+      </div>
+      <div class="section-body">
+        <p>위쪽 <b>계좌</b>는 성과 탭과 함께 바뀝니다. 배당 금액은 모두 세전입니다.</p>
+        <div class="sub">
+          <div class="sub-title">📌 구성 (위에서부터)</div>
+          <table class="field-table">
+            <tr><th>영역</th><th>설명</th></tr>
+            <tr><td><b>💰 배당 요약</b></td><td>올해 받은 배당, 최근 12개월 월평균(세후·세금 함께), 지금 보유 기준 예상 연배당, 목표 월 현금흐름 대비 진행률(목표는 타일에서 바로 입력).</td></tr>
+            <tr><td><b>📅 배당 캘린더</b></td><td>이번 달부터 3개월 뒤 달 말일까지 지급 예정 배당. 월별로 접혀 있고, 월을 누르면 종목별 지급일·배당락일·주당 배당·예상 금액이 펼쳐집니다.</td></tr>
+            <tr><td><b>📊 월별 배당 현황</b></td><td>월별로 받은 배당(세금·수수료 차감 후 원화).</td></tr>
+            <tr><td><b>🔍 배당의 질</b></td><td>종목별 받은 배당과 가격 손익 비교. 가격 손실이 배당보다 큰 종목은 빨간색.</td></tr>
+            <tr><td><b>🧾 해외주식 배당소득세</b></td><td>연도별 해외 배당 원천징수 세액(처음엔 접힘).</td></tr>
+            <tr><td><b>연금 현황</b></td><td>연금 계좌가 있을 때만 표시. 국민연금·연금계좌 배당과 10개년 로드맵.</td></tr>
+          </table>
+        </div>
+        <div class="sub">
+          <div class="sub-title">📅 캘린더 추정 방법</div>
+          <ul class="info-list">
+            <li><span class="dot"></span>다음 배당락일 = 지난 배당락 간격의 중앙값으로 계산.</li>
+            <li><span class="dot"></span>금액 = 최근 4번 주당 배당의 중앙값 × 지금 보유 수량(특별배당 한 번에 끌려가지 않도록).</li>
+            <li><span class="dot"></span>지급일 = 한국 ETF·월배당 배당락+3영업일, 한국 주식 분기·반기 +50일, 해외 +1~5영업일(공휴일은 고려하지 않음).</li>
+          </ul>
+        </div>
+        <div class="sub">
+          <div class="sub-title">🗺️ 연금 로드맵 가정값</div>
+          <p>표 위 입력칸에 <b>배당 성장률</b>, <b>연간 추가 납입</b>, <b>인출 시작 연도</b>, <b>물가상승률</b>을 넣으면 연도별 금액이 바로 다시 계산됩니다.</p>
+          <ul class="info-list">
+            <li><span class="dot"></span>인출 시작 전 해는 배당을 재투자하는 것으로 계산해 흐리게 '재투자'로 표시하고 합계에서 뺍니다.</li>
+            <li><span class="dot"></span>물가상승률을 넣으면 '현재 가치' 행이 추가됩니다.</li>
+          </ul>
+        </div>
+        <div class="note">
+          <span class="note-icon">ℹ️</span>
+          <span>연금 정보, 로드맵 가정값, 목표 월 현금흐름은 Master 시트(<code>NpsStartYear</code>, <code>PensionDivGrowthPct</code>, <code>DivTargetMonthly</code> 등 열)에 저장되어 어느 기기에서 열어도 같습니다.</span>
         </div>
       </div>
     </div>
@@ -429,35 +423,40 @@
     <div class="section" id="rebalance">
       <div class="section-header">
         <span class="section-icon">⚖️</span>
-        <h2>조회 &gt; 리밸런싱 <span class="badge badge-view">조회 탭</span></h2>
+        <h2>리밸런싱 <span class="badge badge-view">탭</span></h2>
       </div>
       <div class="section-body">
-        <p>현재 포트폴리오와 목표 비중을 비교하여 매수/매도가 필요한 금액을 계산해주는 화면입니다.</p>
-        <ul class="info-list" style="margin-top:10px;">
-          <li><span class="dot"></span>각 종목의 <b>목표 비중(%)</b>을 직접 입력하면 현재 평가금액 기준으로 필요한 조정금액을 계산합니다.</li>
-          <li><span class="dot"></span><b>추가투자 금액</b>을 입력하면 추가 자금 투입 시 필요한 매수금액까지 함께 계산합니다.</li>
-          <li><span class="dot"></span>결과는 양수(매수 필요) / 음수(매도 필요)로 색상 구분하여 표시합니다.</li>
-        </ul>
-
+        <p>리밸런싱은 <b>계좌·지역(KOREA·USA)별</b>로 계산합니다. 계좌와 지역을 모두 고르면 바로 계산합니다. 계좌 '전체'는 계산하지 않습니다. 계좌·지역 사이의 자금 이동은 고려하지 않습니다.</p>
         <div class="sub">
-          <div class="sub-title">📋 리밸런싱 테이블 컬럼</div>
-          <table class="field-table">
-            <tr><th>컬럼</th><th>설명</th></tr>
-            <tr><td><b>종목명</b></td><td>보유 종목명 및 티커.</td></tr>
-            <tr><td><b>현재가</b></td><td>Yahoo Finance 실시간 시세.</td></tr>
-            <tr><td><b>매입단가</b></td><td>평균 매입단가.</td></tr>
-            <tr><td><b>현재비중</b></td><td>현재 평가금액 기준 포트폴리오 내 비중(%).</td></tr>
-            <tr><td><b>목표비중</b></td><td>직접 입력하는 목표 비중(%). 합계가 100%가 되도록 입력합니다.</td></tr>
-            <tr><td><b>배분금액</b></td><td>목표 비중 달성을 위해 필요한 조정금액 (KRW). 양수: 매수 필요, 음수: 매도 필요.</td></tr>
-            <tr><td><b>예상 연배당</b></td><td>현재 수량 기준 연간 예상 배당금 (KRW).</td></tr>
-            <tr><td><b>매수/매도</b></td><td>배분금액을 현재가로 나눈 필요 수량.</td></tr>
-            <tr><td><b>52주 차트</b></td><td>종목별 52주 가격 추이를 미니 라인 차트로 표시. 가격 흐름을 한눈에 파악할 수 있습니다.</td></tr>
-          </table>
+          <div class="sub-title">① 자산군 목표</div>
+          <ul class="info-list">
+            <li><span class="dot"></span>현금·성장주·지수·인컴/커버드콜·채권의 현재 비중, 목표, 허용 밴드(기본 ±5%p), 차이를 막대로 보여 줍니다. 밴드를 벗어난 자산군은 빨간색.</li>
+            <li><span class="dot"></span>자산군 안 종목 목표의 합계가 자산군 목표와 다르면 '목표와 다름'으로 표시합니다.</li>
+            <li><span class="dot"></span><b>종목 목표를 자산군 목표에 맞추기</b> — 자산군 안 종목들의 목표를 같은 비율로 늘리거나 줄입니다.</li>
+            <li><span class="dot"></span><b>💾 자산군 목표 저장</b> — Targets 시트(계좌·지역·자산군·목표·밴드)에 저장합니다.</li>
+          </ul>
         </div>
-
         <div class="sub">
-          <div class="sub-title">➕ 종목 추가</div>
-          <p>현재 포트폴리오에 없는 종목도 티커를 직접 입력하여 리밸런싱 시뮬레이션에 포함할 수 있습니다. 새로 추가된 종목은 목표 비중을 설정하면 해당 비중만큼 필요한 매수금액이 계산됩니다.</p>
+          <div class="sub-title">② 종목 목표</div>
+          <p>종목별 목표비중 입력, 종목 추가·삭제, 52주 차트, 예상 연배당. 목표는 Rebalancing 시트에 저장합니다(💾 저장). 목표비중 합계는 100%가 되어야 합니다.</p>
+        </div>
+        <div class="sub">
+          <div class="sub-title">③ 투입 현금</div>
+          <p>보유 현금, <b>추가 투자 금액</b>(새로 넣을 돈, 입력 후 Enter), 현금 목표, 투입 가능 금액(현금 목표를 넘는 금액)을 보여 줍니다. 리밸런싱 금액 = 이 계좌·지역의 종목 평가액 + 현금 + 추가 투자.</p>
+        </div>
+        <div class="sub">
+          <div class="sub-title">④ 주문 목록</div>
+          <ul class="info-list">
+            <li><span class="dot"></span>현재 비중이 목표에서 허용 밴드를 넘는 종목만, <b>매도 먼저 · 매수 나중</b> 순서로 보여 줍니다.</li>
+            <li><span class="dot"></span>수량(현재가 기준 정수 주), 예상 금액, 원화 환산(USA), 매도 손익, 비중 현재→목표.</li>
+            <li><span class="dot"></span>주문 후에도 현금 목표가 남도록 매수 수량을 줄입니다. USA 지역은 필요한 환전 금액도 보여 줍니다.</li>
+            <li><span class="dot"></span>'밴드 무시하고 모든 종목을 목표에 맞추기'를 고르면 밴드 안 종목도 맞춥니다.</li>
+            <li><span class="dot"></span><b>📋 복사</b>(엑셀·메모에 붙여 넣기), <b>📥 엑셀</b> 내려받기.</li>
+          </ul>
+        </div>
+        <div class="tip">
+          <span class="tip-icon">💡</span>
+          <span>금액에는 수수료·세금이 빠져 있습니다. 종목 목표에 없는 보유 종목은 주문에서 빼고 개수만 알려 줍니다. 실제 주문 전에 확인하세요.</span>
         </div>
       </div>
     </div>
@@ -465,51 +464,60 @@
     <!-- 관심종목 -->
     <div class="section" id="watchlist">
       <div class="section-header">
-        <span class="section-icon">👀</span>
-        <h2>조회 &gt; 관심종목 <span class="badge badge-view">조회 탭</span></h2>
+        <span class="section-icon">⭐</span>
+        <h2>관심종목 <span class="badge badge-view">탭</span></h2>
       </div>
       <div class="section-body">
-        <p>보유 여부와 관계없이 관심 있는 종목의 시세를 실시간으로 모니터링하는 화면입니다.</p>
-        <ul class="info-list" style="margin-top:10px;">
-          <li><span class="dot"></span>Google Sheets <b>WatchList</b> 시트에 티커를 등록하면 자동으로 불러옵니다.</li>
-          <li><span class="dot"></span>현재가, 등락률, 52주 고가/저가, 배당률(TTM) 등을 표시합니다.</li>
-          <li><span class="dot"></span>종목명 클릭 시 <a href="#stockpopup">종목 정보 팝업</a>이 열립니다.</li>
+        <p>Favorate 시트의 종목을 그룹별로 보여 줍니다. 그룹 제목을 누르면 접고 펼칩니다.</p>
+        <div class="sub">
+          <div class="sub-title">📋 열</div>
+          <table class="field-table">
+            <tr><th>열</th><th>설명</th></tr>
+            <tr><td><b>종목 · 지역</b></td><td>이름, 티커, 메모(📝). 🗑로 삭제.</td></tr>
+            <tr><td><b>현재가 · 등락률</b></td><td>전일 대비.</td></tr>
+            <tr><td><b>52주 위치</b></td><td>52주 최저(0%)~최고(100%) 사이에서 현재가 위치. 20% 이하는 파랑, 80% 이상은 빨강.</td></tr>
+            <tr><td><b>고점 대비</b></td><td>52주 최고가에서 내려온 비율. -20% 이하는 굵게 표시, 최고가면 '고점'.</td></tr>
+            <tr><td><b>배당률</b></td><td>최근 12개월 주당 배당 합계 ÷ 현재가(세전). 특별배당도 포함됩니다.</td></tr>
+            <tr><td><b>매수 희망가</b></td><td>누르면 매수 희망가와 메모를 입력하는 창이 열립니다. 현재가가 희망가 이하가 되면 '도달' 표시, 홈 점검과 텔레그램으로 알려 줍니다.</td></tr>
+            <tr><td><b>52주 차트</b></td><td>최근 52주 종가 추이와 최고·최저가.</td></tr>
+          </table>
+        </div>
+        <div class="note">
+          <span class="note-icon">ℹ️</span>
+          <span>➕ 종목 추가로 그룹·지역·티커를 넣어 추가합니다. 매수 희망가·메모는 Favorate 시트의 <code>BuyPrice</code>, <code>Memo</code> 열에 저장됩니다.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시장 -->
+    <div class="section" id="market">
+      <div class="section-header">
+        <span class="section-icon">🌐</span>
+        <h2>시장 <span class="badge badge-view">탭</span></h2>
+      </div>
+      <div class="section-body">
+        <ul class="info-list">
+          <li><span class="dot"></span><b>달러 익스포저·환율 민감도</b> — 내 자산 중 달러 자산 비중과 환율이 바뀔 때 원화 평가액 변화.</li>
+          <li><span class="dot"></span><b>시장 지수</b> — 국내·해외 주요 지수와 원/달러 환율.</li>
+          <li><span class="dot"></span><b>공포·탐욕 지수</b></li>
+          <li><span class="dot"></span><b>대가의 포트폴리오(13F)</b> — 분기별로 고를 수 있습니다.</li>
         </ul>
+      </div>
+    </div>
 
-        <div class="sub">
-          <div class="sub-title">📨 변동 알림 (텔레그램, 매시간)</div>
-          <p>관심종목과 <b>보유종목</b>의 현재가가 <b>전일 종가 대비 본인이 설정한 상승/하락 임계값 이상</b> 변동되면 1시간마다 텔레그램으로 알림이 전송됩니다. 임계값은 <a href="#change-info">우측 상단 ⚙️ 정보 변경</a>에서 사용자별로 설정합니다.</p>
-          <ul class="info-list" style="margin-top:8px;">
-            <li><span class="dot"></span><b>모니터링 대상</b> — (1) <b>보유종목</b>: Ledger 시트에서 현재 보유 중인 종목 (Buy − Sell + Split 누적). (2) <b>관심종목</b>: Favorate 시트에 등록된 종목 중 보유하지 않은 것.</li>
-            <li><span class="dot"></span><b>기준가</b> — 직전 영업일 종가 (Yahoo Finance / NAVER 금융의 changepct 사용).</li>
-            <li><span class="dot"></span><b>주기</b> — GitHub Actions cron(매시 정각, UTC) → <code>/api/watchlist/alert</code> 호출.</li>
-            <li><span class="dot"></span><b>판정 기준</b> — 상승 종목은 본인이 설정한 <code>상승 %</code> 이상, 하락 종목은 <code>하락 %</code> 이상일 때 알림. 두 값을 각각 다르게 설정 가능 (예: 상승 3% / 하락 7%).</li>
-            <li><span class="dot"></span><b>발송 단위</b> — 보유종목과 관심종목을 <b>각각 독립된 텔레그램 메시지</b>로 발송. 변동된 종목이 있는 그룹만 발송 (둘 다면 메시지 2건). 각 그룹 내에서는 변동률 큰 순으로 정렬. 메시지 제목에는 임계값을 <code>+X% 이상, -Y% 이하</code> 형태로 표기.</li>
-            <li><span class="dot"></span><b>중복 제거</b> — 보유종목과 관심종목에 같은 ticker가 있으면 <b>보유종목 섹션</b>에만 표시.</li>
-            <li><span class="dot"></span><b>박스 표시</b> — 텔레그램 인용 박스(<code>&lt;blockquote&gt;</code>)로 종목별 정보를 묶음. 박스 색은 본인 텔레그램의 테마 액센트 컬러(Settings → Appearance → Color)에 따라 표시되며, 상승/하락에 따른 박스 색 분리는 텔레그램 API 제약상 불가능합니다. 종목 앞 🔴(상승) / 🔵(하락)으로 시각 구분.</li>
-            <li><span class="dot"></span><b>수신 토글</b> — 정보 변경 화면의 <b>알림 수신</b> 체크박스를 해제하면 알림 일시 중지. 다시 켜기 전까지 발송 안 됨.</li>
-            <li><span class="dot"></span><b>동일 변동률 제외</b> — 직전 실행과 <b>변동률이 동일한 종목은 발송하지 않음</b>. 장 마감 후 가격 변화가 없어 매시간 같은 변동률(예: <code>+5.12%</code>)로 반복 알림되는 것을 방지합니다. 변동률이 바뀌거나, 직전에 알림 대상이 아니었던(임계값 밖→안으로 재진입 포함) 종목은 정상 발송됩니다. (비교는 소수 2자리 % 기준)</li>
-          </ul>
-        </div>
-
-        <div class="sub">
-          <div class="sub-title">📊 보유종목 일일 현황 (텔레그램, 화-토 07:00 KST)</div>
-          <p>매주 <b>화요일~토요일 아침 7시</b>에 보유종목 전체의 평가·손익·누적배당금이 텔레그램으로 전송됩니다 (관심종목 변동 알림과는 별개의 정기 리포트).</p>
-          <ul class="info-list" style="margin-top:8px;">
-            <li><span class="dot"></span><b>주기</b> — GitHub Actions cron(<code>0 22 * * 1-5</code> UTC = 화-토 07:00 KST) → <code>/api/holdings-report</code> 호출.</li>
-            <li><span class="dot"></span><b>데이터</b> — 현황 탭과 동일한 <code>/api/portfolio</code> 결과 사용. KRW 환산값 통일.</li>
-            <li><span class="dot"></span><b>메시지 구성</b> — 헤더에 총평가 · 총손익 · 수익률, 종목별 박스에 3-4줄:
-              <ol style="margin:6px 0 0 18px;padding-left:6px;line-height:1.7;">
-                <li>티커 + 종목명</li>
-                <li>보유수량 · 매입단가(현지통화) · 매입금액(KRW)</li>
-                <li>손익 · 손익률 · 평가금액 (KRW 기준 통일)</li>
-                <li>누적배당금 (배당이 0인 종목은 생략)</li>
-              </ol>
-            </li>
-            <li><span class="dot"></span><b>수신 토글</b> — 정보 변경의 <b>알림 수신</b> 체크박스가 변동 알림과 공유됨. 해제 시 둘 다 중지.</li>
-            <li><span class="dot"></span><b>분할 발송</b> — 보유종목이 많아 텔레그램 4096자 제한을 넘으면 <code>— N/M —</code> 표기로 여러 메시지로 자동 분할.</li>
-          </ul>
-        </div>
+    <!-- 거래 -->
+    <div class="section" id="query">
+      <div class="section-header">
+        <span class="section-icon">🔍</span>
+        <h2>거래 <span class="badge badge-view">탭</span></h2>
+      </div>
+      <div class="section-body">
+        <p>거래 기록 조회와 입력을 한 탭에서 합니다. 처음 열면 <b>최근 30일</b> 거래를 바로 보여 줍니다.</p>
+        <ul class="info-list">
+          <li><span class="dot"></span><b>+ 거래 입력</b> — 거래 입력 창을 엽니다(아래 '거래 입력' 참고).</li>
+          <li><span class="dot"></span><b>조회 조건</b> — 시작일·종료일, 계좌, 종목명(Name), 거래 유형(Trade)으로 거를 수 있습니다.</li>
+          <li><span class="dot"></span>행을 누르면 상세가 열리고, 수정·삭제할 수 있습니다. CSV로 내보낼 수 있습니다.</li>
+        </ul>
       </div>
     </div>
 
@@ -577,7 +585,7 @@
     <div class="section" id="input">
       <div class="section-header">
         <span class="section-icon">✏️</span>
-        <h2>입력관리 &gt; 거래 입력 <span class="badge badge-manage">입력관리 탭</span></h2>
+        <h2>거래 입력 <span class="badge badge-manage">거래 탭 › + 거래 입력</span></h2>
       </div>
       <div class="section-body">
         <p>새로운 거래를 Google Sheets Ledger에 기록하는 화면입니다. 입력 후 <b>미리보기</b>에서 내용을 확인하고 <b>확인 저장</b>을 눌러야 실제로 저장됩니다.</p>
@@ -606,7 +614,7 @@
             <tr><th>필드</th><th>설명</th><th>해당 거래</th></tr>
             <tr><td><b>Date</b> <span class="req">*</span></td><td>거래 일자</td><td>전체</td></tr>
             <tr><td><b>Trade</b> <span class="req">*</span></td><td>거래 유형</td><td>전체</td></tr>
-            <tr><td><b>Account</b> <span class="req">*</span></td><td>계좌 (일반/연금/IRP 등)</td><td>전체</td></tr>
+            <tr><td><b>계좌</b> <span class="req">*</span></td><td>계좌 (일반/연금/IRP 등)</td><td>전체</td></tr>
             <tr><td><b>Region</b> <span class="req">*</span></td><td>국가/통화 (예: USA (USD), Korea)</td><td>전체</td></tr>
             <tr><td><b>Asset Type</b> <span class="req">*</span></td><td>Stock / ETF / Bond / Cash 등</td><td>전체</td></tr>
             <tr><td><b>Ticker</b> <span class="req">*</span></td><td>종목코드 (자동완성 지원)</td><td>전체</td></tr>
@@ -654,7 +662,7 @@
         <h2>종목 정보 팝업</h2>
       </div>
       <div class="section-body">
-        <p>현황, 리포트, 관심종목 화면에서 종목명을 클릭하면 열리는 상세 정보 팝업입니다. Yahoo Finance 데이터를 실시간으로 조회합니다.</p>
+        <p>포트폴리오, 리밸런싱, 관심종목 화면에서 종목명을 클릭하면 열리는 상세 정보 팝업입니다. Yahoo Finance 데이터를 실시간으로 조회합니다.</p>
 
         <div class="sub">
           <div class="sub-title">📊 표시 정보</div>

@@ -3,6 +3,7 @@ import { getSheetValues } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
 import { getStockInfo, get52WeekHighLow } from '@/lib/stock';
 import { parseFavorites } from '@/lib/watchlist';
+import { fetchDivEvents, isBondISIN } from '@/lib/quotes';
 
 const WATCHLIST_SHEET_NAME = 'Favorate';
 
@@ -13,7 +14,8 @@ const WATCHLIST_SHEET_NAME = 'Favorate';
  * Watchlist 시트 구조 (헤더):
  *   Group | Region | Ticker | BuyPrice | Memo   (BuyPrice·Memo는 선택)
  *
- * 반환: { items: [{ group, region, ticker, name, price, changePct, currency, weekHigh52, weekLow52, buyPrice, memo }] }
+ * 반환: { items: [{ group, region, ticker, name, price, changePct, currency, weekHigh52, weekLow52, ttmDiv, divYield, buyPrice, memo }] }
+ *   ttmDiv: 최근 12개월 주당 배당 합계(현지통화), divYield: ttmDiv ÷ 현재가 × 100
  */
 export async function POST(req: NextRequest) {
   try {
@@ -45,15 +47,20 @@ export async function POST(req: NextRequest) {
 
     if (rawItems.length === 0) return NextResponse.json({ items: [] });
 
-    // 시세 + 52주 고저 병렬 조회
-    const [infoResults, hlResults] = await Promise.all([
+    // 시세 + 52주 고저 + 최근 12개월 배당 병렬 조회
+    const cutoff = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+    const [infoResults, hlResults, divResults] = await Promise.all([
       Promise.all(rawItems.map((it: any) => getStockInfo(it.ticker).catch(() => null))),
       Promise.all(rawItems.map((it: any) => get52WeekHighLow(it.ticker).catch(() => ({ high: 0, low: 0 })))),
+      Promise.all(rawItems.map((it: any) => isBondISIN(String(it.ticker)) ? null : fetchDivEvents(String(it.ticker)).catch(() => null))),
     ]);
 
     const items = rawItems.map((it: any, i: number) => {
       const info = infoResults[i];
       const hl   = hlResults[i];
+      const dv   = divResults[i];
+      const ttmDiv = dv ? dv.events.filter((e: any) => e.date > cutoff).reduce((a: number, e: any) => a + (e.amount || 0), 0) : 0;
+      const price = info?.price || 0;
       return {
         group:      it.group,
         region:     it.region,
@@ -65,6 +72,8 @@ export async function POST(req: NextRequest) {
         currency:   info?.currency   || (it.region === 'USA' ? 'USD' : 'KRW'),
         weekHigh52: hl?.high || 0,
         weekLow52:  hl?.low  || 0,
+        ttmDiv:     Math.round(ttmDiv * 10000) / 10000,
+        divYield:   price > 0 && ttmDiv > 0 ? Math.round(ttmDiv / price * 10000) / 100 : 0,
         buyPrice:   it.buyPrice,
         memo:       it.memo,
       };
