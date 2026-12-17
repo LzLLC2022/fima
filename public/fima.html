@@ -1039,7 +1039,7 @@
     /* ── 3단계 묶음 I: 성과 탭 ── */
     body.fima-v2 #perfCard { display:none !important; }
     body.fima-v2 #pfContent > *:not(#pfDivCard):not(#pfTaxCard):not(#pfDebugCard) { display:none !important; }
-    body.fima-v2 #pfFilterCard .pf-filter-row > .field:nth-child(2), body.fima-v2 #pfFilterCard .pf-filter-row > .field:nth-child(3) { display:none; }
+    body.fima-v2 #pfFilterCard { display:none; }   /* v2: 성과·배당 탭 위 한 줄 계좌 선택으로 대신함 */
     body.fima-v2 #pfLoading { padding:10px; font-size:0.8rem; }
     .pv2-top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
     #pv2Periods { display:flex; flex-wrap:wrap; gap:5px; }
@@ -1427,7 +1427,11 @@
     <!-- ===================== 3단계(v2): 시장 · 배당·연금 탭 — 내용은 시작할 때 기존 블록을 옮겨 채움 ===================== -->
     <div id="tab-market" class="tab-content"></div>
     <div id="tab-income" class="tab-content">
-      <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">계좌는 성과 탭의 조회 조건을 따릅니다.</div>
+      <div id="incFilter" class="home-filter v2-only">
+        <label for="incAccount">계좌</label>
+        <select id="incAccount" onchange="v2SetPfAccount(this.value)"><option value="">전체</option></select>
+      </div>
+      <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">금액은 모두 세전(세금 빼기 전) 기준입니다.</div>
       <div class="card" id="incSumCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">💰 배당 요약 <span style="font-size:0.72rem;color:#a0aec0;font-weight:400;">세전</span></div><div id="incSummary"></div></div>
       <div class="card" id="incCalCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">📅 다음 3개월 배당 캘린더</div><div id="incCal"></div></div>
       <div class="card" id="incQualityCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">🔍 배당의 질 — 받은 배당 vs 가격 손익</div><div id="incQuality"></div></div>
@@ -1730,6 +1734,10 @@
 
     <!-- ===================== 포트폴리오 탭 ===================== -->
     <div id="tab-portfolio" class="tab-content">
+      <div id="perfFilter" class="home-filter v2-only">
+        <label for="perfAccount">계좌</label>
+        <select id="perfAccount" onchange="v2SetPfAccount(this.value)"><option value="">전체</option></select>
+      </div>
 
       <!-- 포트폴리오 필터 카드 -->
       <div class="card collapsible-card" id="pfFilterCard" style="margin-bottom:14px;">
@@ -3832,6 +3840,7 @@
     // 포트폴리오 탭 Account 필터도 초기화
     pfCurrentAccount = '';
     if (document.getElementById('pfAccount')) document.getElementById('pfAccount').value = '';
+    ['perfAccount', 'incAccount'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     if (document.getElementById('pfFilterBadge')) document.getElementById('pfFilterBadge').classList.add('hidden');
     pfAnalysisLoaded = false;
     // 리포트 탭 결과 초기화
@@ -3968,6 +3977,13 @@
 
     // 포트폴리오 탭 Account (동일 목록)
     fillSelectWithAll('pfAccount', data.accounts || []);
+    // 성과·배당 탭 계좌 선택(v2): 성과 조회 조건(pfCurrentAccount)과 같은 값
+    ['perfAccount', 'incAccount'].forEach(function(id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.innerHTML = '<option value="">전체</option>' + (data.accounts || []).map(function(a) { return '<option>' + String(a).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+      el.value = (pfCurrentAccount && (data.accounts || []).indexOf(pfCurrentAccount) >= 0) ? pfCurrentAccount : '';
+      el.parentNode.classList.toggle('one-acct', (data.accounts || []).length <= 1);
+    });
     
     // 실험실 탭 Account
     fillSelectWithAll('labPfAccount', data.accounts || []);
@@ -6412,7 +6428,7 @@
     pfStartMonth     = document.getElementById('pfStartMonth').value;
     pfEndMonth       = document.getElementById('pfEndMonth').value;
     var parts = [];
-    if (pfCurrentAccount) parts.push('Account = ' + pfCurrentAccount);
+    if (pfCurrentAccount) parts.push('계좌 = ' + pfCurrentAccount);
     if (pfStartMonth)     parts.push('시작: ' + pfStartMonth);
     if (pfEndMonth)       parts.push('종료: ' + pfEndMonth);
     var badge = document.getElementById('pfFilterBadge');
@@ -6709,6 +6725,15 @@
     });
   }
 
+  // v2 성과·배당 탭 한 줄 계좌 선택: 두 탭이 같은 값을 쓰고, 기존 조회 조건(pfAccount)도 맞춘 뒤 다시 조회
+  function v2SetPfAccount(v) {
+    ['perfAccount', 'incAccount'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = v; });
+    document.getElementById('pfAccount').value = v;
+    applyPfFilter();
+    var inc = document.getElementById('tab-income');
+    if (inc && inc.classList.contains('active') && typeof incLoad === 'function') incLoad(true);
+  }
+
   function resetPfFilter() {
     document.getElementById('pfAccount').value      = '';
     document.getElementById('pfStartMonth').value   = '';
@@ -6716,6 +6741,7 @@
     pfCurrentAccount = '';
     pfStartMonth     = '';
     pfEndMonth       = '';
+    ['perfAccount', 'incAccount'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     document.getElementById('pfFilterBadge').classList.add('hidden');
     loadPortfolioAnalysis(true);
   }
@@ -8215,7 +8241,7 @@
     labPfStartMonth     = document.getElementById('labPfStartMonth').value;
     labPfEndMonth       = document.getElementById('labPfEndMonth').value;
     var parts = [];
-    if (labPfCurrentAccount) parts.push('Account = ' + labPfCurrentAccount);
+    if (labPfCurrentAccount) parts.push('계좌 = ' + labPfCurrentAccount);
     if (labPfStartMonth)     parts.push('시작: ' + labPfStartMonth);
     if (labPfEndMonth)       parts.push('종료: ' + labPfEndMonth);
     var badge = document.getElementById('labPfFilterBadge');
@@ -14504,7 +14530,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
 
   function incLoad(force) {
     var key = (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || '');
-    document.getElementById('incomeNote').textContent = '계좌: ' + (pfCurrentAccount || '전체') + ' — 계좌는 성과 탭의 조회 조건을 따릅니다. 금액은 모두 세전(세금 빼기 전) 기준입니다.';
+    document.getElementById('incomeNote').textContent = '금액은 모두 세전(세금 빼기 전) 기준입니다. 계좌 선택은 성과 탭과 함께 바뀝니다.';
     pensionSrvLoad(pensionOwnerKey(), function() { incRender(); });
     if (!force && incState.key === key && incState.data) { incRender(); return; }
     incState.key = key; incState.data = null;
