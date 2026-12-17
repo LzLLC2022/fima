@@ -13552,10 +13552,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var usdModal = document.getElementById('usdExposureModal');
     if (usdModal) market.appendChild(usdModal);
 
-    // 배당·연금: 연금 현황 + 리포트의 월별 배당·해외 배당소득세
-    ['lab-pension-section', 'pfDivCard', 'pfTaxCard'].forEach(function(id) {
-      var el = document.getElementById(id); if (el) income.appendChild(el);
-    });
+    // 배당·연금: 연금 현황. 리포트의 월별 배당·해외 배당소득세 카드는 성과·배당·연금 두 탭에서
+    // 모두 보이도록, 탭을 열 때 그 탭으로 옮긴다(v2PlaceDivCards).
+    var pen = document.getElementById('lab-pension-section'); if (pen) income.appendChild(pen);
 
     // 홈: 시장 요약 한 줄(자산 현황 아래)
     var line = document.createElement('div');
@@ -13576,6 +13575,19 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
 
     loadHomeMarketLine();
     v2Highlight('dashboard');
+  }
+
+  /** 월별 배당·해외 배당소득세 카드를 성과(리포트) 또는 배당·연금 탭으로 옮긴다 */
+  function v2PlaceDivCards(where) {
+    var div = document.getElementById('pfDivCard'), tax = document.getElementById('pfTaxCard');
+    if (!div || !tax) return;
+    if (where === 'income') {
+      var inc = document.getElementById('tab-income');
+      inc.appendChild(div); inc.appendChild(tax);
+    } else {
+      var anchor = document.getElementById('pfStockCard');
+      if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(div, anchor); anchor.parentNode.insertBefore(tax, anchor); }
+    }
   }
 
   function v2Highlight(tab) {
@@ -13633,7 +13645,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
           if (typeof fetchGuruData === 'function') fetchGuruData();
         }
       }
+      if (tab === 'portfolio') v2PlaceDivCards('perf');
       if (tab === 'income') {
+        v2PlaceDivCards('income');
         if (typeof loadLabPortfolioAnalysis === 'function') loadLabPortfolioAnalysis();
         if (typeof updateLabPension === 'function') updateLabPension();
         if (typeof loadPortfolioAnalysis === 'function') loadPortfolioAnalysis();
