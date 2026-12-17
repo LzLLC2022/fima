@@ -1079,6 +1079,9 @@
     .v2-subbar h2 { font-size:1rem; font-weight:700; color:#2d2747; margin:0; }
     @media (max-width: 768px) { #subtabs-v2 .tab-btn { padding:10px 12px; font-size:0.84rem; } }
     /* ── 홈(2단계): KPI · 점검 필요 · 자산군 배분 ── */
+    .home-filter { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:0.82rem; color:#4a5568; font-weight:600; }
+    .home-filter.one-acct { display:none; }
+    .home-filter select { width:auto !important; min-width:140px; padding:5px 10px; border:1px solid #e5e1f5; border-radius:8px; font-size:0.84rem; font-family:inherit; background:#fff; }
     .home-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
     .home-card { background:#fff; border:1px solid #e5e1f5; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(45,39,71,0.05); min-width:0; }
     .home-kpi { cursor:pointer; transition:border-color .15s; }
@@ -2098,6 +2101,10 @@
     <div id="tab-dashboard" class="tab-content active">
 
       <!-- ── 홈(2단계): KPI 3개 · 점검 필요 · 자산군 배분 (v2 전용) ── -->
+      <div id="homeFilter" class="home-filter v2-only">
+        <label for="homeAccount">계좌</label>
+        <select id="homeAccount" onchange="loadHome(true)"><option value="">전체</option></select>
+      </div>
       <div id="homeSection" class="home-grid v2-only">
         <div class="home-card home-kpi" id="homeKpi1" onclick="switchTab('overview')" title="현황으로 이동">
           <div class="k-label">금융자산</div>
@@ -3861,6 +3868,16 @@
     // 현황 탭 Account
     fillSelectWithAll('ovAccount', data.accounts || []);
 
+    // 홈 Account (v2) — 고른 계좌가 목록에 남아 있으면 유지
+    var homeAcctPrev = (document.getElementById('homeAccount') || {}).value || '';
+    // (fillSelectWithAll은 계좌가 1개면 change를 일으켜 점검을 한 번 더 부르므로 직접 채움)
+    var homeAcctSel = document.getElementById('homeAccount');
+    if (homeAcctSel) {
+      homeAcctSel.innerHTML = '<option value="">전체</option>' + (data.accounts || []).map(function(a) { return '<option>' + String(a).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+      if (homeAcctPrev && (data.accounts || []).indexOf(homeAcctPrev) >= 0) homeAcctSel.value = homeAcctPrev;
+      document.getElementById('homeFilter').classList.toggle('one-acct', (data.accounts || []).length <= 1);   // 계좌가 하나면 숨김
+    }
+
     // 포트폴리오 탭 Account (동일 목록)
     fillSelectWithAll('pfAccount', data.accounts || []);
     
@@ -5468,7 +5485,8 @@
 
   function loadHome(force) {
     if (!currentOwner) return;
-    var key = currentOwner + '|' + (currentAccountOwner || '');
+    var homeAcct = (document.getElementById('homeAccount') || {}).value || '';
+    var key = currentOwner + '|' + (currentAccountOwner || '') + '|' + homeAcct;
     if (!force && homeKey === key && homeData) return;
     homeKey = key; homeData = null;
     ['hkTotal', 'hkTotalSub', 'hkReturn', 'hkReturnSub', 'hkTwr', 'hkTwrSub'].forEach(function(id) {
@@ -5477,7 +5495,7 @@
     document.getElementById('homeAlertList').innerHTML = '<div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div><div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div>';
     document.getElementById('homeAlertCount').textContent = '';
     document.getElementById('homeCheckedAt').textContent = '확인 중…';
-    var body = JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner || undefined });
+    var body = JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner || undefined, account: homeAcct || undefined });
     fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function(r) { return r.json(); })
       .then(function(d) {

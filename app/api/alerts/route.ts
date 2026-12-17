@@ -1,6 +1,6 @@
 /**
  * POST /api/alerts — 홈 '점검 필요'와 요약 숫자
- * Body: { owner, accountOwner? }
+ * Body: { owner, accountOwner?, account? }   (account: 계좌 하나만 점검, 없으면 전체)
  * Returns: {
  *   success, checkedAt,
  *   alerts: AlertItem[]                       (심각도 순, 전체)
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     const spreadsheetId = getOwnerSheetId(body.owner);
     const pfReq = new NextRequest(new URL('/api/portfolio', req.nextUrl.origin), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ owner: body.owner, accountOwner: body.accountOwner || undefined }),
+      body: JSON.stringify({ owner: body.owner, accountOwner: body.accountOwner || undefined, account: body.account || undefined }),
     });
     const [pfRes, settings, rebal, favs] = await Promise.all([
       portfolioPOST(pfReq).then(r => r.json()),
