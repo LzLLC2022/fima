@@ -27,6 +27,8 @@
  * ============================================================
  */
 
+import { yahooBarDate } from '@/lib/yahooDate';
+
 export type DailyPoint = { date: string; value: number; flow: number };
 
 export interface LedgerCols {
@@ -396,7 +398,7 @@ export async function fetchYahooDaily(symbol: string, from: string): Promise<Pri
         let c = Number(cl[i]);
         if (!c || !isFinite(c)) return;
         for (const s of splits) if (t < s.ts) c *= s.ratio;
-        out.set(dateKey(new Date((t + off) * 1000)), c);
+        out.set(yahooBarDate(t, off), c);
       });
       return out.size ? out : null;
     } catch { /* 다음 호스트 */ }

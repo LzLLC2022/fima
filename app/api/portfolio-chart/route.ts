@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetValues } from '@/lib/sheets';
+import { yahooBarDate } from '@/lib/yahooDate';
 import { getOwnerSheetId, LEDGER_SHEET_NAME } from '@/lib/config';
 
 // ── 한국 채권 ISIN 판별 (KR + 10자리) ────────────────────────────────────
@@ -39,13 +40,9 @@ async function fetchPeriodicCloses(
 
       const data = timestamps
         .map((ts, i) => {
-          const d = new Date(ts * 1000);
-          let period = '';
-          if (interval === '1mo') {
-            period = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-          } else {
-            period = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-          }
+          // 거래소 현지 날짜 기준 (UTC로 읽으면 한국 종목 월봉이 한 달 앞당겨짐)
+          const day = yahooBarDate(ts, Number(result.meta?.gmtoffset) || 0);
+          const period = interval === '1mo' ? day.slice(0, 7) : day;
           return {
             period,
             close: Number(closes[i]) || 0,

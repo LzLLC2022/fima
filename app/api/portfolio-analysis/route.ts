@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetValues } from '@/lib/sheets';
 import { getOwnerSheetId, LEDGER_SHEET_NAME, MASTER_SHEET_NAME } from '@/lib/config';
+import { yahooBarDate, yahooBarMonth } from '@/lib/yahooDate';
 import { getExchangeRate, getStockPrice, getStockInfo, isKoreanCode, getMonthlyDivPerShare } from '@/lib/stock';
 
 // ── 한국 채권 ISIN 판별 (KR + 10자리) ────────────────────────────────────
@@ -76,7 +77,7 @@ function monthEndDate(yyyymm: string): Date {
 // ── 월별 종가 조회 (Yahoo Finance 1mo interval) ──────────────────────────
 async function fetchMonthlyCloses(
   ticker: string, months = 15, targetEndMonth?: string
-): Promise<{ month: string; close: number }[]> {
+): Promise<{ month: string; close: number; adjClose: number }[]> {
   const end = targetEndMonth
     ? Math.floor(monthEndDate(targetEndMonth).getTime() / 1000) + 86400
     : Math.floor(Date.now() / 1000) + 86400;
@@ -85,7 +86,7 @@ async function fetchMonthlyCloses(
 
   for (const host of ['query2', 'query1']) {
     try {
-      const url = `https://${host}.finance.yahoo.com/v8/finance/chart/${encoded}?interval=1mo&period1=${start}&period2=${end}`;
+      const url = `https://${host}.finance.yahoo.com/v8/finance/chart/${encoded}?interval=1mo&period1=${start}&period2=${end}&events=split`;
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json', 'Referer': 'https://finance.yahoo.com' },
       });
@@ -97,13 +98,22 @@ async function fetchMonthlyCloses(
       const closes: number[] =
         result.indicators?.quote?.[0]?.close ||
         result.indicators?.adjclose?.[0]?.adjclose || [];
+      const gmtoffset = Number(result.meta?.gmtoffset) || 0;
+      // 야후 종가는 분할(주식배당 포함)을 과거로 소급 조정함 → 원장 수량(분할 시점에 늘어남)과
+      // 맞추려면 분할이 일어난 달보다 앞선 달의 종가를 분할 비율만큼 되돌린다
+      const splits = Object.values(result.events?.splits || {})
+        .map((sp: any) => ({ month: yahooBarMonth(Number(sp.date), gmtoffset), ratio: (Number(sp.numerator) || 1) / (Number(sp.denominator) || 1) }))
+        .filter(sp => sp.ratio > 0 && sp.ratio !== 1);
 
       const data = timestamps
         .map((ts, i) => {
-          const d = new Date(ts * 1000);
+          // 월봉 시각은 거래소 현지 1일 자정 → UTC로 읽으면 한국 종목이 한 달 앞당겨짐
+          const month = yahooBarMonth(ts, gmtoffset);
+          const adjClose = Number(closes[i]) || 0;   // 야후 그대로(분할 소급 조정) — 주당 수익률용
           return {
-            month: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
-            close: Number(closes[i]) || 0,
+            month,
+            close: splits.reduce((c, sp) => (month < sp.month ? c * sp.ratio : c), adjClose), // 실제 거래 가격 — 평가액용
+            adjClose,
           };
         })
         .filter(x => x.close > 0);
@@ -529,7 +539,7 @@ export async function POST(req: NextRequest) {
       Promise.all(allHistoryTickers.map(async t => {
         if (isKoreanBondISIN(t)) {
           // 채권은 Yahoo 역사적 종가 미지원 → 빈 배열
-          return { ticker: t, data: [] as { month: string; close: number }[] };
+          return { ticker: t, data: [] as { month: string; close: number; adjClose: number }[] };
         }
         // 매도된 종목도 positions에 남아 있으므로 region 조회 가능
         const region   = currentState.positions[t]?.region || '';
@@ -538,7 +548,7 @@ export async function POST(req: NextRequest) {
         const fetchMonths = Math.max(15, analyzeMonths.length + 2);
         return {
           ticker: t,
-          data: await fetchMonthlyCloses(yahooTk, fetchMonths, endMonth || undefined).catch(() => [] as { month: string; close: number }[]),
+          data: await fetchMonthlyCloses(yahooTk, fetchMonths, endMonth || undefined).catch(() => [] as { month: string; close: number; adjClose: number }[]),
         };
       })),
       // 종목 현재가 (getStockPrice — portfolio 탭과 동일 방식)
@@ -624,9 +634,7 @@ export async function POST(req: NextRequest) {
               timestamps.forEach((ts, idx) => {
                 const c = Number(rawCloses[idx]);
                 if (c > 0) {
-                  const d = new Date(ts * 1000);
-                  const dtStr = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-                  dailyMap[dtStr] = c;
+                  dailyMap[yahooBarDate(ts, Number(chartRes.meta?.gmtoffset) || 0)] = c;
                 }
               });
 
@@ -651,9 +659,12 @@ export async function POST(req: NextRequest) {
     ]);
 
     // ticker → month → price 맵 (역사적 종가)
+    // priceMap: 실제 거래 가격(원장 수량과 곱해 평가액 계산), priceMapAdj: 분할 소급 조정 가격(주당 수익률 계산)
     const priceMap: Record<string, Record<string, number>> = {};
+    const priceMapAdj: Record<string, Record<string, number>> = {};
     tickerHistory.forEach(({ ticker, data }) => {
-      priceMap[ticker] = Object.fromEntries(data.map(d => [d.month, d.close]));
+      priceMap[ticker]    = Object.fromEntries(data.map(d => [d.month, d.close]));
+      priceMapAdj[ticker] = Object.fromEntries(data.map(d => [d.month, d.adjClose]));
     });
 
     // 현재가: getStockPrice 우선, 없으면 Yahoo 마지막 월 종가로 폴백
@@ -838,7 +849,7 @@ export async function POST(req: NextRequest) {
     const stocks = heldTickers.map((t, idx) => {
       const p = currentState.positions[t];
       if (p.qty < 0.0001) return null;
-      const pm = priceMap[t] || {};
+      const pm = priceMapAdj[t] || {};
       const ep = evalPrice[t] || 0;
       const rate = resolveRate(p.region);
       const mktVal = ep * p.qty * rate;
