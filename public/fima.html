@@ -9741,6 +9741,33 @@
     return map;
   }
 
+  /** 목표 목록에 현금(CASH) 행이 없으면 목표 0%로 추가(저장하면 Rebalancing 시트에 행이 생김) */
+  function rbEnsureCashItem() {
+    if (!rbSheetItems) return;
+    var isCash = function(it) { return String(it.ticker).toUpperCase() === 'CASH'; };
+    // 다시 불러오기 전에 넣어 둔 현금 행(다른 계좌·지역 것)은 저장 목록에서 뺀다
+    rbAddedItems = rbAddedItems.filter(function(it) { return !isCash(it) || rbSheetItems.indexOf(it) >= 0; });
+    var ex = rbSheetItems.filter(isCash)[0];
+    if (!ex) {
+      var rg = (document.getElementById('rbRegion') || {}).value || '';
+      ex = { region: rg, ticker: 'CASH', name: '현금', targetPct: 0, currentPrice: 0, divCycle: '', divCount: 0, _virtual: true };
+      rbSheetItems.push(ex);
+    }
+    if (ex._virtual && rbAddedItems.indexOf(ex) < 0) rbAddedItems.push(ex);   // 아직 시트에 없는 현금 행은 저장 때 추가
+  }
+  /** 현금 행 '매수/매도' 칸: 목표 현금과 지금 쓸 수 있는 현금(보유 + 추가 투자)의 차이 */
+  function rbCashActHtml(tgtBase) {
+    var rd = rbxRegionData(); if (!rd) return '<span style="color:#a0aec0;">-</span>';
+    var avail = rd.cash + Math.max(0, rbAmountBase - rd.total);   // 보유 현금 + 추가 투자
+    var d = tgtBase - avail;
+    var fmt = function(v) { return rbIsUSD ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('ko-KR'); };
+    var cur = rbIsUSD ? 'USD' : 'KRW';
+    if (Math.abs(d) < (rbIsUSD ? 0.01 : 1)) return '<span style="color:#a0aec0;">-</span>';
+    return d < 0
+      ? '<span style="color:#276749;font-weight:700;">투입 ' + fmt(-d) + '</span><div style="font-size:0.78em;color:#276749;">' + cur + ' · 매수에 사용</div>'
+      : '<span style="color:#c53030;font-weight:700;">확보 ' + fmt(d) + '</span><div style="font-size:0.78em;color:#c53030;">' + cur + ' · 매도로 마련</div>';
+  }
+
   function renderRebalanceTable() {
     // 새 데이터 렌더 시 저장 버튼 숨김 (초기화 초기 상태)
     var _saveBtn = document.getElementById('rbSaveBtn');
@@ -9754,12 +9781,18 @@
     var fmtN = function(v, d) { return Number(v).toLocaleString('ko-KR', {maximumFractionDigits: d !== undefined ? d : 4}); };
     var fmtAmt = function(v) { return rbIsUSD ? fmtU(v, 2) : fmtK(v); };
 
-    // 현재비중 기준: USD 모드는 USD 평가액 합산
-    var totalCurrentBase = items.reduce(function(s, it) {
+    // 현금 행 보장: 목표 목록에 현금(CASH)이 없으면 목표 0%로 넣는다(저장 시 시트에 추가)
+    rbEnsureCashItem();
+    items = rbSheetItems;
+
+    // 현재비중 기준: 이 계좌·지역의 종목 평가액 + 현금 (리밸런싱 금액과 같은 기준)
+    var rbRd = rbxRegionData();
+    var totalCurrentBase = rbRd && rbRd.total > 0 ? rbRd.total : items.reduce(function(s, it) {
       var p = portMap[it.ticker];
       if (!p) return s;
       return s + Math.max(0, rbIsUSD ? (p.marketValueFX || p.marketValueKRW / rbExRate) : p.marketValueKRW);
     }, 0);
+    var rbCashNow = rbRd ? rbRd.cash : 0;
 
     // ── 정렬 아이콘 갱신 (배당율 / 목표비중) ──
     var divSortIconEl = document.getElementById('rbDivSortIcon');
@@ -9800,9 +9833,29 @@
       });
     } else {
       itemsWithYield = items.map(function(it) { return Object.assign({}, it, { _divYield: 0 }); });
+      itemsWithYield.sort(function(a, b) { return (a.ticker === 'CASH') - (b.ticker === 'CASH'); });
     }
 
     var rows = itemsWithYield.map(function(item) {
+      if (item.ticker === 'CASH') {
+        var cTgt = (rbTargetState.CASH !== undefined) ? rbTargetState.CASH : (Number(item.targetPct) || 0);
+        var cTgtBase = rbAmountBase * cTgt / 100;
+        var cCurPct = totalCurrentBase > 0 ? rbCashNow / totalCurrentBase * 100 : 0;
+        return '<tr class="rb-cash-row" style="border-bottom:1px solid #ede9fe;background:#fbfaff;">' +
+          '<td style="padding:8px 10px;font-size:0.88em;color:#2d2747;"><b>💵 현금</b><div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">예수금 · 주문 후 남길 금액</div></td>' +
+          '<td style="padding:8px 10px;text-align:right;color:#a0aec0;">-</td>' +
+          '<td style="padding:8px 10px;text-align:right;white-space:nowrap;color:#4a5568;">' + fmtAmt(rbCashNow) + ' ' + baseCur + '<div style="font-size:0.8em;color:#a0aec0;">보유</div></td>' +
+          '<td style="padding:8px 10px;text-align:right;white-space:nowrap;color:#718096;">' + cCurPct.toFixed(2) + '%</td>' +
+          '<td style="padding:6px 8px;text-align:right;white-space:nowrap;">' +
+            '<input class="rb-tgt" type="number" step="0.01" min="0" max="100" data-ticker="CASH" value="' + cTgt.toFixed(2) + '" oninput="onRbTargetInput()"' +
+            ' style="width:50px;text-align:right;padding:4px 5px;border:1px solid #c4b5fd;border-radius:4px;font-size:0.9em;color:#6b5cc4;font-weight:600;">%' +
+          '</td>' +
+          '<td class="rb-tgt-amt" style="padding:8px 10px;text-align:right;white-space:nowrap;">' + fmtAmt(cTgtBase) + '</td>' +
+          '<td style="padding:8px 10px;text-align:right;color:#a0aec0;">-</td>' +
+          '<td style="padding:8px 10px;text-align:center;">' + rbCashActHtml(cTgtBase) + '</td>' +
+          '<td style="padding:6px 8px;"></td>' +
+        '</tr>';
+      }
       var pos = portMap[item.ticker] || { currentPrice: 0, currency: rbIsUSD ? 'USD' : 'KRW',
         marketValueKRW: 0, marketValueFX: 0, quantity: 0, rate: rbExRate || 1, avgPrice: 0, divKRW: 0, divFX: 0 };
 
@@ -10100,6 +10153,7 @@
       if (!res.ok) throw new Error(data.error || '저장 실패');
       if (btn) { btn.style.display = 'none'; btn.disabled = false; btn.textContent = '💾 저장'; }
       // 저장 성공 후 상태 초기화
+      rbAddedItems.forEach(function(it) { delete it._virtual; });   // 시트에 추가됨
       rbDeletedTickers = [];
       rbAddedItems     = [];
       var parts = [];
@@ -10137,6 +10191,14 @@
       var tr     = trs[idx];
       if (!item || !tr) return;
 
+      if (item.ticker === 'CASH') {
+        var cBase = rbAmountBase * (parseFloat(inp.value) || 0) / 100;
+        var cAmt = tr.querySelector('.rb-tgt-amt'), cTds = tr.querySelectorAll('td');
+        var cFmt = rbIsUSD ? fmtU(cBase, 2) : fmtK(cBase);
+        if (cAmt) cAmt.innerHTML = cFmt;
+        if (cTds[cTds.length - 2]) cTds[cTds.length - 2].innerHTML = rbCashActHtml(cBase);
+        return;
+      }
       var pos       = portMap[item.ticker] || { currentPrice: 0, currency: 'KRW', marketValueKRW: 0, marketValueFX: 0, rate: 1, quantity: 0, divKRW: 0, divFX: 0 };
       var tgtPct    = parseFloat(inp.value) || 0;
       var rLivePrice = pos.currentPrice > 0 ? pos.currentPrice : (item.currentPrice || 0);
@@ -14529,16 +14591,16 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     // ── ③ 투입 현금 ──
     var cashT = T && T['현금'] && T['현금'].targetPct !== null && T['현금'].targetPct !== '' ? Number(T['현금'].targetPct) : null;
     var cashRow = tt.filter(function(x) { return x.key === 'CASH'; })[0];
-    var cashTgtPct = cashT !== null ? cashT : (cashRow ? cashRow.tgt : 0);
+    var cashTgtPct = cashRow ? cashRow.tgt : (cashT !== null ? cashT : 0);   // ② 종목 목표의 현금 행이 기준
     var cashTgtAmt = A * cashTgtPct / 100;
     var deploy = rd.cash + (rbxState.extra || 0) - cashTgtAmt;
     var ext = document.activeElement && document.activeElement.id === 'rbxExtra' ? document.activeElement.value : null;
     document.getElementById('rbxCashBody').innerHTML = '<div class="pv2-tiles">'
       + '<div class="pv2-tile"><span>보유 현금 (' + cur + ')</span><b>' + rbxFmt(rd.cash) + '</b><small>지역 자산의 ' + (rd.total > 0 ? (rd.cash / rd.total * 100).toFixed(1) : '0') + '%</small></div>'
       + '<div class="pv2-tile"><span>추가 투자 금액 (' + cur + ')</span><b><input id="rbxExtra" class="rbx-extra" inputmode="decimal" value="' + (ext !== null ? ext : (rbxState.extra ? rbxFmt(rbxState.extra) : '')) + '" placeholder="0" onchange="rbxSetExtra(this.value)"></b><small>새로 넣을 돈 (입력 후 Enter)</small></div>'
-      + '<div class="pv2-tile"><span>현금 목표</span><b>' + cashTgtPct.toFixed(1) + '%</b><small>' + rbxFmt(cashTgtAmt) + ' ' + cur + (cashT === null ? ' · 종목 목표의 CASH 기준' : '') + '</small></div>'
+      + '<div class="pv2-tile"><span>현금 목표</span><b>' + cashTgtPct.toFixed(1) + '%</b><small>' + rbxFmt(cashTgtAmt) + ' ' + cur + ' · ② 현금 행' + (cashT !== null && Math.abs(cashT - cashTgtPct) > 0.05 ? ' <span style="color:#c05621;">(자산군 목표 ' + cashT.toFixed(1) + '%와 다름)</span>' : '') + '</small></div>'
       + '<div class="pv2-tile pv2-main"><span>투입 가능 금액</span><b style="color:' + (deploy >= 0 ? '#2d2747' : '#c53030') + ';">' + rbxFmt(deploy) + '</b><small>' + (deploy >= 0 ? '현금 목표를 넘는 금액 — 매수에 쓸 수 있습니다' : '현금이 목표보다 적습니다 — 매도로 채워야 합니다') + '</small></div>'
-      + '</div><div class="pv2-note">리밸런싱 금액 = 이 계좌·지역의 종목 평가액 + 현금 + 추가 투자 = <b>' + rbxFmt(A) + ' ' + cur + '</b>. 종목 목표 표의 배분 금액도 이 금액 기준입니다.</div>';
+      + '</div><div class="pv2-note">리밸런싱 금액 = 이 계좌·지역의 종목 평가액 + 현금 + 추가 투자 = <b>' + rbxFmt(A) + ' ' + cur + '</b>. ② 종목 목표 표의 현재비중·목표비중·배분 금액도 모두 이 금액(현금 포함) 기준이며, 현금 목표는 ② 표의 현금 행에서 정합니다.</div>';
 
     rbxRenderOrders(rd, tt, A, cashTgtAmt);
   }

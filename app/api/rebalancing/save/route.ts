@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
     if (tickerIdx === -1) return NextResponse.json({ error: 'Ticker 컬럼 없음' }, { status: 400 });
 
     const sheets = await getSheets();
+    const sameRegion = (row: any[]) => !region || regionIdx === -1 || String(row[regionIdx] ?? '').trim() === String(region).trim();
     let updatedCount = 0;
     let deletedCount = 0;
     let addedCount   = 0;
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
         const rowIdx = rows.findIndex((row: any[]) => {
           const sheetTicker = String(row[tickerIdx] ?? '').trim().toUpperCase();
           const sheetBase   = sheetTicker.replace(/\.(KS|KQ)$/, '');
+          if (!sameRegion(row)) return false;   // 같은 티커(예: CASH)가 지역마다 있을 수 있음
           return sheetTicker === inputTicker || sheetBase === inputBase;
         });
 
@@ -84,6 +86,7 @@ export async function POST(req: NextRequest) {
         const rowIdx = rows.findIndex((row: any[]) => {
           const sheetTicker = String(row[tickerIdx] ?? '').trim().toUpperCase();
           const sheetBase   = sheetTicker.replace(/\.(KS|KQ)$/, '');
+          if (!sameRegion(row)) return false;   // 같은 티커(예: CASH)가 지역마다 있을 수 있음
           return sheetTicker === inputTicker || sheetBase === inputBase;
         });
 
