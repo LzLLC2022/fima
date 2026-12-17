@@ -10,12 +10,13 @@
  *
  * 시트 구조 (`_PerfDaily` 탭):
  *   A: Key(범위: "accountOwner|account", 빈 값은 전체) | B: Date | C: Value(KRW) | D: Flow(KRW)
- *   E: ComputedAt(ISO, 각 범위의 첫 행에만)
+ *   E: ComputedAt(ISO, 각 범위의 첫 행에만) | F: MissingPrices | G: Div(그날 받은 현금 배당 KRW)
+ *   G열이 없는 옛 저장값은 오늘 계산분이어도 다시 계산한다.
  * ============================================================
  */
 import { getSheets, getSheetValues, LEDGER_SHEET_NAME, MASTER_SHEET_NAME } from '@/lib/sheets';
 import {
-  BreakdownItem, DailyPoint, PriceSeries, FX_TICKERS, buildDailySeries, fetchTickerDaily, fetchYahooDaily,
+  BreakdownItem, ContribSnapshot, DailyPoint, PriceSeries, FX_TICKERS, buildDailySeries, fetchTickerDaily, fetchYahooDaily,
   filterLedgerRows, kstToday, ledgerColumns, mapLimit, scanLedger,
 } from '@/lib/performance';
 
@@ -39,9 +40,11 @@ export async function readPerfStore(spreadsheetId: string): Promise<Record<strin
     if (!out[key]) out[key] = { key, computedAt: '', points: [], missingPrices: [] };
     if (r[4]) out[key].computedAt = String(r[4]);
     if (r[5]) out[key].missingPrices = String(r[5]).split(',').filter(Boolean);
-    out[key].points.push({ date, value: Number(r[2]) || 0, flow: Number(r[3]) || 0 });
+    out[key].points.push({ date, value: Number(r[2]) || 0, flow: Number(r[3]) || 0, div: Number(r[6]) || 0 });
   }
   Object.values(out).forEach(s => s.points.sort((a, b) => (a.date < b.date ? -1 : 1)));
+  // 배당(G열)이 없는 옛 형식이면 오늘 계산분이어도 다시 계산하게 한다
+  if (String(data[0]?.[6] ?? '') !== 'Div') Object.values(out).forEach(s => { s.computedAt = ''; });
   return out;
 }
 
@@ -50,11 +53,11 @@ export async function writePerfStore(spreadsheetId: string, series: StoredSeries
   const existing = await readPerfStore(spreadsheetId);
   series.forEach(s => { existing[s.key] = s; });
 
-  const rows: any[][] = [['Key', 'Date', 'Value', 'Flow', 'ComputedAt', 'MissingPrices']];
+  const rows: any[][] = [['Key', 'Date', 'Value', 'Flow', 'ComputedAt', 'MissingPrices', 'Div']];
   Object.values(existing).forEach(s => {
     s.points.forEach((p, i) => rows.push([
       s.key, p.date, p.value, p.flow,
-      i === 0 ? s.computedAt : '', i === 0 ? s.missingPrices.join(',') : '',
+      i === 0 ? s.computedAt : '', i === 0 ? s.missingPrices.join(',') : '', p.div || 0,
     ]));
   });
 
@@ -66,7 +69,7 @@ export async function writePerfStore(spreadsheetId: string, series: StoredSeries
   if (!found) {
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId,
-      requestBody: { requests: [{ addSheet: { properties: { title: PERF_SHEET, gridProperties: { rowCount: needRows, columnCount: 6 } } } }] },
+      requestBody: { requests: [{ addSheet: { properties: { title: PERF_SHEET, gridProperties: { rowCount: needRows, columnCount: 7 } } } }] },
     });
   } else if ((found.properties?.gridProperties?.rowCount || 0) < needRows) {
     await sheets.spreadsheets.batchUpdate({
@@ -134,14 +137,18 @@ async function loadInputs(spreadsheetId: string) {
   return { cols, allRows, currencyMap, prices, fx, missing };
 }
 
-export async function computeSeries(spreadsheetId: string, scopes: Scope[]): Promise<StoredSeries[]> {
+export async function computeSeries(
+  spreadsheetId: string, scopes: Scope[],
+  contrib?: { dates: string[]; out: Record<string, ContribSnapshot> },   // 첫 범위의 종목별 누적 기여(선택)
+): Promise<StoredSeries[]> {
   const inp = await loadInputs(spreadsheetId);
   const computedAt = new Date().toISOString();
   if (!inp) return scopes.map(s => ({ key: scopeKey(s), computedAt, points: [], missingPrices: [] }));
   const { cols, allRows, currencyMap, prices, fx, missing } = inp;
-  return scopes.map(scope => {
+  return scopes.map((scope, si) => {
     const rows = filterLedgerRows(allRows, cols, scope);
-    const points = buildDailySeries({ rows, cols, currencyMap, prices, fx });
+    const points = buildDailySeries({ rows, cols, currencyMap, prices, fx,
+      ...(contrib && si === 0 ? { contribDates: contrib.dates, contribOut: contrib.out } : {}) });
     const scopeTickers = new Set(Object.keys(scanLedger(rows, cols).tickers));
     return { key: scopeKey(scope), computedAt, points, missingPrices: missing.filter(t => scopeTickers.has(t)) };
   });

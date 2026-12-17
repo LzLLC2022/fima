@@ -29,7 +29,11 @@
 
 import { yahooBarDate } from '@/lib/yahooDate';
 
-export type DailyPoint = { date: string; value: number; flow: number };
+/** value: 그날 평가액(KRW, 현금 포함) · flow: 외부 입출금(입금 +) · div: 그날 받은 현금 배당(세금·수수료 뺀 KRW) */
+export type DailyPoint = { date: string; value: number; flow: number; div?: number };
+
+/** 종목별 누적 기여(KRW): 그날 평가액 + 지금까지 그 종목에서 나간·들어온 현금(매도·배당 +, 매수 −). 두 날짜의 차이가 그 기간의 기여 */
+export type ContribSnapshot = Record<string, { name: string; c: number }>;
 
 export interface LedgerCols {
   date: number; ao: number; acct: number; region: number; asset: number; ticker: number;
@@ -51,7 +55,7 @@ export function dateKey(d: Date): string {
 export function kstToday(): string {
   return dateKey(new Date(Date.now() + 9 * 3600 * 1000));
 }
-function addDays(key: string, n: number): string {
+export function addDays(key: string, n: number): string {
   const d = new Date(key + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);
   return dateKey(d);
@@ -139,6 +143,8 @@ export function buildDailySeries(opts: {
   todayPrices?: Record<string, number>;      // 마지막 날 현재가 덮어쓰기(선택)
   breakdownDate?: string;                    // 이 날짜의 평가 내역을 breakdownOut에 담음(숫자 대조용)
   breakdownOut?: BreakdownItem[];
+  contribDates?: string[];                   // 이 날짜들의 종목별 누적 기여를 contribOut에 담음
+  contribOut?: Record<string, ContribSnapshot>;
 }): DailyPoint[] {
   const { cols, currencyMap, prices, fx } = opts;
   const txs = opts.rows.map(r => toTx(r, cols));
@@ -156,6 +162,8 @@ export function buildDailySeries(opts: {
   const tkRegion: Record<string, string> = {};
   const tkName: Record<string, string> = {};
   const latestRate: Record<string, number> = {};
+  const cum: Record<string, number> = {};     // 종목별 누적 현금 출입(KRW)
+  let dayDiv = 0;                             // 그날 받은 현금 배당(KRW)
 
   const apply = (tx: Tx): number => {
     // 반환값: 외부 현금흐름(KRW, 입금 +, 출금 −)
@@ -180,6 +188,7 @@ export function buildDailySeries(opts: {
       cash[region] += price * q - tax - charge;
     } else if (t.startsWith('div') && !t.includes('stock')) {
       cash[region] += (div || price) - tax - charge;
+      if (tx.date) dayDiv += ((div || price) - tax - charge) * effRate;
     } else if (t.includes('stock')) {
       cash[region] += (div || 0) - price * q - charge - tax;
     }
@@ -189,6 +198,11 @@ export function buildDailySeries(opts: {
     tkRegion[tk] = region;
     if (tx.name && !tkName[tk]) tkName[tk] = tx.name;
     if (!(tk in qty)) qty[tk] = 0;
+    if (!(tk in cum)) cum[tk] = 0;
+    if (t === 'buy') cum[tk] -= (price * q + charge) * effRate;
+    else if (t === 'sell') cum[tk] += (price * q - tax - charge) * effRate;
+    else if (t.startsWith('div') && !t.includes('stock')) cum[tk] += ((div || price) - tax - charge) * effRate;
+    else if (t.startsWith('div') && t.includes('stock')) cum[tk] += ((div || 0) - price * q - charge - tax) * effRate;
     if (t === 'buy' || (t.startsWith('div') && t.includes('stock'))) {
       qty[tk] += q;
       if (price > 0) lastTradePx[tk] = price;
@@ -236,9 +250,12 @@ export function buildDailySeries(opts: {
 
   const out: DailyPoint[] = [];
   let ti = 0;
+  const snapDays = new Set(opts.contribDates || []);
   for (let day = start; day <= end; day = addDays(day, 1)) {
     let flow = day === start ? undatedFlow : 0;
+    dayDiv = 0;
     while (ti < dated.length && dated[ti].date! <= day) flow += apply(dated[ti++]);
+    const snap: ContribSnapshot | null = opts.contribOut && snapDays.has(day) ? {} : null;
 
     // 시세 커서는 매일 전진시켜야 하므로 보유 여부와 무관하게 호출
     let value = 0;
@@ -255,9 +272,15 @@ export function buildDailySeries(opts: {
       if (day === end && opts.todayPrices && opts.todayPrices[tk] > 0) price = opts.todayPrices[tk];
       const r = rateOf(tkRegion[tk] || '', day);
       value += qty[tk] * price * r;
+      if (snap) snap[tk] = { name: tkName[tk] || tk, c: (cum[tk] || 0) + qty[tk] * price * r };
       if (bd) bd.push({ key: tk, kind: 'stock', name: tkName[tk] || tk, qty: qty[tk], price, rate: r, valueKRW: qty[tk] * price * r, source: p > 0 ? '일봉' : '직전 거래 단가' });
     }
-    out.push({ date: day, value: Math.round(value), flow });
+    if (snap) {
+      // 다 판 종목도 누적 현금 출입은 남는다
+      Object.keys(cum).forEach(tk => { if (!snap[tk]) snap[tk] = { name: tkName[tk] || tk, c: cum[tk] }; });
+      opts.contribOut![day] = snap;
+    }
+    out.push({ date: day, value: Math.round(value), flow, div: Math.round(dayDiv) });
   }
   return out;
 }

@@ -1028,6 +1028,46 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* ── 3단계 묶음 I: 성과 탭 ── */
+    body.fima-v2 #perfCard { display:none !important; }
+    body.fima-v2 #pfContent > *:not(#pfDivCard):not(#pfTaxCard):not(#pfDebugCard) { display:none !important; }
+    body.fima-v2 #pfFilterCard .pf-filter-row > .field:nth-child(2), body.fima-v2 #pfFilterCard .pf-filter-row > .field:nth-child(3) { display:none; }
+    body.fima-v2 #pfLoading { padding:10px; font-size:0.8rem; }
+    .pv2-top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+    #pv2Periods { display:flex; flex-wrap:wrap; gap:5px; }
+    #pv2Periods button, .pv2-chips button { border:1px solid #e5e1f5; background:#fff; color:#4a5568; border-radius:16px; padding:4px 12px; font-size:0.8rem; cursor:pointer; font-family:inherit; font-weight:600; }
+    #pv2Periods button.on { background:#6b46c1; color:#fff; border-color:#6b46c1; }
+    .pv2-chips button { padding:2px 9px; font-size:0.74rem; }
+    .pv2-chips button.on { background:#edf2f7; border-color:#a0aec0; color:#2d3748; }
+    #pv2CustomBox { display:none; align-items:center; gap:6px; font-size:0.8rem; }
+    #pv2CustomBox input { padding:4px 6px; border:1px solid #e5e1f5; border-radius:6px; font-family:inherit; font-size:0.8rem; }
+    #pv2Meta { margin-left:auto; font-size:0.74rem; color:#a0aec0; }
+    .pv2-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+    .pv2-tile { background:#faf9ff; border:1px solid #ede9fe; border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; }
+    .pv2-tile > span { font-size:0.74rem; color:#718096; font-weight:600; }
+    .pv2-tile b { font-size:1.25rem; }
+    .pv2-tile > small { font-size:0.72rem; color:#a0aec0; }
+    .pv2-tile.pv2-main { background:#f3efff; border-color:#d6bcfa; } .pv2-tile.pv2-main b { font-size:1.6rem; }
+    .pv2-bridge { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:12px; padding:10px 12px; background:#fff; border:1px dashed #e2e8f0; border-radius:10px; }
+    .pv2-bridge div { display:flex; flex-direction:column; } .pv2-bridge div > span { font-size:0.72rem; color:#718096; } .pv2-bridge b { font-size:0.95rem; color:#2d2747; }
+    .pv2-bridge i { font-style:normal; color:#a0aec0; font-weight:700; } .pv2-bridge .pv2-hl b { font-size:1.05rem; }
+    .pv2-loading { padding:14px; color:#718096; font-size:0.85rem; }
+    .pv2-chart-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:6px; }
+    .pv2-legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:0.78rem; color:#4a5568; }
+    .pv2-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+    .pv2-chips { font-size:0.74rem; color:#718096; display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+    .pv2-note { font-size:0.72rem; color:#a0aec0; margin-top:6px; }
+    .pv2-details { margin-top:8px; font-size:0.8rem; } .pv2-details summary { cursor:pointer; color:#6b46c1; font-weight:600; }
+    .pv2-tbl { width:100%; border-collapse:collapse; font-size:0.8rem; margin-top:6px; min-width:560px; }
+    .pv2-tbl th { background:#f5f3ff; color:#4a5568; padding:5px 8px; text-align:right; } .pv2-tbl th.l, .pv2-tbl td.l { text-align:left; }
+    .pv2-tbl td { padding:5px 8px; text-align:right; border-bottom:1px solid #f3f1fa; white-space:nowrap; }
+    .pv2-cgrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .pv2-cgrid h4 { margin:0 0 6px; font-size:0.84rem; color:#2d2747; }
+    .pv2-crow { display:grid; grid-template-columns:minmax(90px, 1.2fr) 1fr auto; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid #f3f1fa; font-size:0.82rem; }
+    .pv2-cname { display:flex; flex-direction:column; min-width:0; } .pv2-cname b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pv2-cname small { color:#a0aec0; font-size:0.7rem; }
+    .pv2-cbar { height:8px; background:#f7fafc; border-radius:4px; overflow:hidden; } .pv2-cbar div { height:8px; border-radius:4px; }
+    .pv2-cval { font-weight:700; white-space:nowrap; }
+    @media (max-width: 640px) { .pv2-cgrid { grid-template-columns:1fr; } .pv2-tile b { font-size:1.1rem; } .pv2-tile.pv2-main b { font-size:1.35rem; } }
+
     /* ── 3단계 묶음 H: 포트폴리오 통합 보유표 ── */
     body.fima-v2 #tab-overview .total-asset-box, body.fima-v2 #ovStockCard, body.fima-v2 #ovFundCard { display:none !important; }
     .pfx-summary { display:flex; flex-wrap:wrap; gap:8px 22px; padding:4px 2px 12px; border-bottom:1px solid #f0eef8; margin-bottom:10px; }
@@ -1711,6 +1751,35 @@
             </div>
           </div>
           <div id="pfFilterBadge" class="ov-filter-badge hidden"></div>
+        </div>
+      </div>
+
+      <!-- 3단계 묶음 I: 성과 (v2) -->
+      <div class="v2-only" id="pv2Wrap">
+        <div class="card" style="margin-bottom:14px;">
+          <div class="pv2-top">
+            <div id="pv2Periods">
+              <button data-k="1M" onclick="pv2SetPeriod('1M')">1M</button><button data-k="3M" onclick="pv2SetPeriod('3M')">3M</button>
+              <button data-k="YTD" onclick="pv2SetPeriod('YTD')" class="on">YTD</button><button data-k="1Y" onclick="pv2SetPeriod('1Y')">1Y</button>
+              <button data-k="3Y" onclick="pv2SetPeriod('3Y')">3Y</button><button data-k="ALL" onclick="pv2SetPeriod('ALL')">전체</button>
+              <button data-k="CUSTOM" onclick="pv2SetPeriod('CUSTOM')">직접 입력</button>
+            </div>
+            <div id="pv2CustomBox"><input type="date" id="pv2Start"> ~ <input type="date" id="pv2End"> <button class="btn btn-search" style="padding:4px 12px;font-size:0.78rem;" onclick="pv2ApplyCustom()">적용</button></div>
+            <div id="pv2Meta"></div>
+          </div>
+          <div id="pv2Summary"><div class="pv2-loading">성과 탭을 열면 계산합니다.</div></div>
+        </div>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:8px;">📈 누적 수익률 비교</div>
+          <div id="pv2Chart"></div>
+        </div>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:8px;">🧱 월별 자산 변화 분해</div>
+          <div id="pv2Flow"></div>
+        </div>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:8px;">🏅 종목별 기여 (선택 기간)</div>
+          <div id="pv2Contrib"></div>
         </div>
       </div>
 
@@ -14000,6 +14069,257 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     window.renderPortfolio = function(d) {
       prevRP(d);
       if (window.FIMA_FLAGS && FIMA_FLAGS.v2) pfxOnData(d);
+    };
+  })();
+
+  // ════════════════════════════════════════════════════════════
+  // 3단계 묶음 I: 성과 탭 (v2) — 기간 버튼, 요약, TWR 누적 차트, 월별 변화 분해, 종목별 기여
+  // ════════════════════════════════════════════════════════════
+  var PV2_BENCH_COLOR = { KOSPI: '#dd6b20', SP500: '#2f855a', NASDAQ: '#3182ce' };
+  var pv2 = { period: 'YTD', custom: null, data: null, seq: 0, contrib: {}, contribLoading: {},
+    bench: (function() { try { var b = JSON.parse(localStorage.getItem('fimaBench') || 'null'); if (Array.isArray(b) && b.length) return b; } catch (e) {} return ['KOSPI', 'SP500']; })() };
+
+  function pv2Won(v) { return Math.round(v || 0).toLocaleString('ko-KR'); }
+  function pv2Man(v) { var m = (v || 0) / 10000; return (Math.abs(m) >= 10000 ? (m / 10000).toFixed(2) + '억' : Math.round(m).toLocaleString('ko-KR') + '만'); }
+  function pv2Col(v) { return v > 0 ? '#c53030' : v < 0 ? '#2b6cb0' : '#4a5568'; }
+  function pv2Pct(v, d) { if (v === null || v === undefined || !isFinite(v)) return '<span style="color:#cbd5e0;">-</span>'; var p = v * 100; return '<span style="color:' + pv2Col(p) + ';">' + (p > 0 ? '+' : '') + p.toFixed(d === undefined ? 2 : d) + '%</span>'; }
+  function pv2Signed(v) { return '<span style="color:' + pv2Col(v) + ';">' + (v > 0 ? '+' : '') + pv2Won(v) + '</span>'; }
+  function pv2Scope() { return (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || ''); }
+
+  function pv2CurPeriod() {
+    var d = pv2.data; if (!d) return null;
+    if (pv2.period === 'CUSTOM') return d.custom || null;
+    return (d.periods || []).filter(function(p) { return p.key === pv2.period; })[0] || null;
+  }
+
+  function pv2Load(refresh) {
+    var seq = ++pv2.seq, scope = pv2Scope();
+    document.getElementById('pv2Summary').innerHTML = '<div class="pv2-loading">⏳ 일별 평가액 계산 중… (처음 또는 다시 계산할 때 수십 초)</div>';
+    ['pv2Chart', 'pv2Flow', 'pv2Contrib'].forEach(function(id) { document.getElementById(id).innerHTML = ''; });
+    var req = { owner: currentOwner, accountOwner: currentAccountOwner };
+    if (pfCurrentAccount) req.account = pfCurrentAccount;
+    if (refresh) req.refresh = true;
+    if (pv2.period === 'CUSTOM' && pv2.custom) { req.start = pv2.custom.start; req.end = pv2.custom.end; }
+    fetch('/api/performance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (seq !== pv2.seq) return;
+        if (!d.success) throw new Error(d.error || '조회 실패');
+        if (!d.periods || !d.periods.length) { document.getElementById('pv2Summary').innerHTML = '<div class="pv2-loading">계산할 거래 기록이 없습니다.</div>'; return; }
+        pv2.data = d; pv2.scope = scope;
+        if (pv2.period !== 'CUSTOM' && !d.periods.some(function(p) { return p.key === pv2.period; })) pv2.period = 'YTD';
+        pv2Render();
+        pv2LoadContrib(false);
+      })
+      .catch(function(e) { if (seq === pv2.seq) document.getElementById('pv2Summary').innerHTML = '<div class="pv2-loading" style="color:#e53e3e;">오류: ' + pfxEsc(e.message) + '</div>'; });
+  }
+
+  function pv2SetPeriod(k) {
+    if (k === 'CUSTOM') { document.getElementById('pv2CustomBox').style.display = 'flex'; return; }
+    document.getElementById('pv2CustomBox').style.display = 'none';
+    pv2.period = k; pv2Render();
+  }
+  function pv2ApplyCustom() {
+    var s = document.getElementById('pv2Start').value, e = document.getElementById('pv2End').value;
+    if (!s) { alert('시작일을 입력하세요.'); return; }
+    if (e && e < s) { alert('종료일이 시작일보다 빠릅니다.'); return; }
+    pv2.custom = { start: s, end: e || '' }; pv2.period = 'CUSTOM';
+    delete pv2.contrib[pv2Scope() + '|CUSTOM'];
+    pv2Load(false);
+  }
+  function pv2ToggleBench(k) {
+    var i = pv2.bench.indexOf(k);
+    if (i >= 0) { if (pv2.bench.length > 1) pv2.bench.splice(i, 1); } else pv2.bench.push(k);
+    try { localStorage.setItem('fimaBench', JSON.stringify(pv2.bench)); } catch (e) {}
+    pv2Render();
+  }
+
+  function pv2Render() {
+    var d = pv2.data; if (!d) return;
+    var p = pv2CurPeriod();
+    document.querySelectorAll('#pv2Periods button').forEach(function(b) {
+      b.classList.toggle('on', b.dataset.k === pv2.period);
+      b.style.display = b.dataset.k === 'CUSTOM' || d.periods.some(function(x) { return x.key === b.dataset.k; }) ? '' : 'none';
+    });
+    var t = d.computedAt ? new Date(d.computedAt) : null;
+    document.getElementById('pv2Meta').innerHTML = '기준 ' + d.endDate + (t ? ' · 계산 ' + t.toLocaleString('ko-KR', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+      + ' <button class="home-link" onclick="pv2Load(true)">다시 계산</button>';
+    if (!p) { document.getElementById('pv2Summary').innerHTML = '<div class="pv2-loading">기간을 고르세요.</div>'; return; }
+
+    // ① 요약
+    var benchNames = {}; (d.benchmarks || []).forEach(function(b) { benchNames[b.key] = b.label; });
+    var benchHtml = pv2.bench.map(function(k) {
+      var ex = p.excess && p.excess[k];
+      return '<div class="pv2-tile"><span>' + (benchNames[k] || k) + ' 대비</span><b>' + (ex === null || ex === undefined ? '-' : '<span style="color:' + pv2Col(ex) + ';">' + (ex > 0 ? '+' : '') + (ex * 100).toFixed(1) + '%p</span>') + '</b>'
+        + '<small>지수 ' + pv2Pct(p.bench && p.bench[k], 1) + '</small></div>';
+    }).join('');
+    var days = Math.round((new Date(p.end) - new Date(p.start)) / 86400000) + 1;
+    document.getElementById('pv2Summary').innerHTML =
+      '<div class="pv2-tiles">'
+      + '<div class="pv2-tile pv2-main"><span>수익률 (TWR)</span><b>' + pv2Pct(p.twr) + '</b><small>' + p.start + ' ~ ' + p.end + ' · ' + days + '일</small></div>'
+      + benchHtml
+      + '<div class="pv2-tile"><span>연환산 (XIRR)</span><b>' + pv2Pct(p.xirr, 1) + '</b><small>' + (p.xirr === null ? '30일 미만은 표시 안 함' : '입출금 시점 반영') + '</small></div>'
+      + '<div class="pv2-tile"><span>최대 낙폭 (MDD)</span><b>' + pv2Pct(p.mdd, 1) + '</b><small>기간 중 고점 대비</small></div>'
+      + '</div>'
+      + '<div class="pv2-bridge">'
+      + '<div><span>시작 평가액</span><b>' + pv2Won(p.vStart) + '</b></div><i>+</i>'
+      + '<div><span>순입금</span><b>' + pv2Signed(p.flowSum) + '</b></div><i>+</i>'
+      + '<div><span>가격·기타</span><b>' + pv2Signed(p.priceSum) + '</b></div><i>+</i>'
+      + '<div><span>배당</span><b style="color:#2f855a;">' + pv2Won(p.divSum) + '</b></div><i>=</i>'
+      + '<div class="pv2-hl"><span>끝 평가액</span><b>' + pv2Won(p.vEnd) + '</b></div>'
+      + '</div>';
+
+    pv2RenderChart(d, p);
+    pv2RenderFlow(d, p);
+    pv2RenderContrib();
+  }
+
+  /** TWR 누적 vs 지수 — 기간 시작 직전 값을 0%로 맞춘 선 차트(SVG) */
+  function pv2RenderChart(d, p) {
+    var daily = d.daily || [], i0 = -1;
+    for (var i = 0; i < daily.length; i++) { if (daily[i][0] < p.start) i0 = i; else break; }
+    var pts = daily.filter(function(x) { return x[0] >= p.start && x[0] <= p.end; });
+    if (pts.length < 2) { document.getElementById('pv2Chart').innerHTML = '<div class="pv2-loading">차트를 그릴 기간이 짧습니다.</div>'; return; }
+    var base = i0 >= 0 ? daily[i0][1] : 1;
+    var step = Math.max(1, Math.floor(pts.length / 260));      // 점이 많으면 솎아냄
+    var keep = function(arr) { return arr.filter(function(x, k) { return k % step === 0 || k === arr.length - 1; }); };
+    var series = [{ key: 'PF', label: '내 포트폴리오', color: '#6b46c1', w: 2.6, pts: keep(pts).map(function(x) { return [x[0], x[1] / base - 1]; }) }];
+    pv2.bench.forEach(function(k) {
+      var bd = (d.benchDaily && d.benchDaily[k]) || []; if (!bd.length) return;
+      var b0 = null; for (var j = 0; j < bd.length; j++) { if (bd[j][0] < p.start) b0 = bd[j][1]; else break; }
+      var inP = bd.filter(function(x) { return x[0] >= p.start && x[0] <= p.end; });
+      if (b0 === null && inP.length) b0 = inP[0][1];
+      if (!b0 || !inP.length) return;
+      var lbl = ((d.benchmarks || []).filter(function(b) { return b.key === k; })[0] || {}).label || k;
+      series.push({ key: k, label: lbl, color: PV2_BENCH_COLOR[k] || '#718096', w: 1.6, pts: keep(inP).map(function(x) { return [x[0], x[1] / b0 - 1]; }) });
+    });
+    var W = 760, H = 260, L = 48, R = 12, T = 14, B = 26;
+    var t0 = new Date(p.start).getTime() - 86400000, t1 = new Date(pts[pts.length - 1][0]).getTime();
+    var lo = 0, hi = 0;
+    series.forEach(function(s) { s.pts.forEach(function(x) { if (x[1] < lo) lo = x[1]; if (x[1] > hi) hi = x[1]; }); });
+    var pad = (hi - lo) * 0.08 || 0.01; lo -= pad; hi += pad;
+    var X = function(ds) { return L + (new Date(ds).getTime() - t0) / Math.max(1, t1 - t0) * (W - L - R); };
+    var Y = function(v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+    var g = '';
+    var ticks = 5;
+    for (var k = 0; k <= ticks; k++) {
+      var v = lo + (hi - lo) * k / ticks;
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#edf2f7"/>'
+        + '<text x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#a0aec0">' + (v * 100).toFixed(1) + '%</text>';
+    }
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#a0aec0" stroke-dasharray="3,3"/>';
+    // x축 라벨: 처음·중간·끝
+    [p.start, pts[Math.floor(pts.length / 2)][0], pts[pts.length - 1][0]].forEach(function(ds, n) {
+      g += '<text x="' + X(ds).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (n === 0 ? 'start' : n === 2 ? 'end' : 'middle') + '" font-size="10" fill="#a0aec0">' + ds.slice(2).replace(/-/g, '.') + '</text>';
+    });
+    series.slice().reverse().forEach(function(s) {
+      var dpath = s.pts.map(function(x, n) { return (n ? 'L' : 'M') + X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1); }).join('');
+      var last = s.pts[s.pts.length - 1];
+      g += '<path d="' + dpath + '" fill="none" stroke="' + s.color + '" stroke-width="' + s.w + '" stroke-linejoin="round"><title>' + s.label + ' ' + (last[1] * 100).toFixed(2) + '%</title></path>';
+    });
+    var legend = series.map(function(s) {
+      var last = s.pts[s.pts.length - 1][1];
+      return '<span><i style="background:' + s.color + ';"></i>' + s.label + ' <b style="color:' + pv2Col(last) + ';">' + (last > 0 ? '+' : '') + (last * 100).toFixed(2) + '%</b></span>';
+    }).join('');
+    var chips = (d.benchmarks || []).map(function(b) {
+      return '<button class="' + (pv2.bench.indexOf(b.key) >= 0 ? 'on' : '') + '" onclick="pv2ToggleBench(\'' + b.key + '\')">' + b.label + '</button>';
+    }).join('');
+    document.getElementById('pv2Chart').innerHTML = '<div class="pv2-chart-head"><div class="pv2-legend">' + legend + '</div><div class="pv2-chips">비교 지수 ' + chips + '</div></div>'
+      + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;">' + g + '</svg>'
+      + '<div class="pv2-note">내 포트폴리오는 입출금 영향을 뺀 시간가중수익률(TWR) 누적, 지수는 배당 미포함 가격 지수입니다.</div>';
+  }
+
+  /** 월별 자산 변화 분해 — 순입금 / 가격·기타 / 배당 쌓은 막대 + 표 */
+  function pv2RenderFlow(d, p) {
+    var m0 = p.start.slice(0, 7), m1 = p.end.slice(0, 7);
+    var rows = (d.monthly || []).filter(function(m) { return m.month >= m0 && m.month <= m1; });
+    if (!rows.length) { document.getElementById('pv2Flow').innerHTML = ''; return; }
+    rows = rows.map(function(m) { return { month: m.month, flow: m.flow || 0, div: m.div || 0, price: (m.change || 0) - (m.flow || 0) - (m.div || 0), change: m.change || 0, value: m.value }; });
+    var show = rows.slice(-36);
+    var W = 760, H = 240, L = 54, R = 10, T = 12, B = 24;
+    var hi = 0, lo = 0;
+    show.forEach(function(r) {
+      var pos = Math.max(0, r.flow) + Math.max(0, r.price) + Math.max(0, r.div);
+      var neg = Math.min(0, r.flow) + Math.min(0, r.price) + Math.min(0, r.div);
+      if (pos > hi) hi = pos; if (neg < lo) lo = neg;
+    });
+    if (hi === lo) hi = 1;
+    var Y = function(v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+    var bw = (W - L - R) / show.length;
+    var g = '';
+    for (var k = 0; k <= 4; k++) {
+      var v = lo + (hi - lo) * k / 4;
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#edf2f7"/>'
+        + '<text x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#a0aec0">' + pv2Man(v) + '</text>';
+    }
+    var parts = [['flow', '#b794f4', '순입금'], ['price', '#f6ad55', '가격·기타'], ['div', '#48bb78', '배당']];
+    show.forEach(function(r, n) {
+      var x = L + n * bw + bw * 0.18, w = bw * 0.64, up = 0, dn = 0;
+      parts.forEach(function(pt) {
+        var v = r[pt[0]]; if (!v) return;
+        var y0, y1;
+        if (v > 0) { y0 = Y(up + v); y1 = Y(up); up += v; } else { y0 = Y(dn); y1 = Y(dn + v); dn += v; }
+        g += '<rect x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(0.5, y1 - y0).toFixed(1) + '" fill="' + pt[1] + '"><title>' + r.month + ' ' + pt[2] + ' ' + pv2Won(v) + '원</title></rect>';
+      });
+      // 평가액 변화(합계) 점
+      g += '<circle cx="' + (x + w / 2).toFixed(1) + '" cy="' + Y(r.change).toFixed(1) + '" r="3" fill="#2d2747"><title>' + r.month + ' 평가액 변화 ' + pv2Won(r.change) + '원</title></circle>';
+      if (show.length <= 14 || n % Math.ceil(show.length / 12) === 0 || n === show.length - 1)
+        g += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="#a0aec0">' + r.month.slice(2).replace('-', '.') + '</text>';
+    });
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#a0aec0"/>';
+    var legend = parts.map(function(pt) { return '<span><i style="background:' + pt[1] + ';"></i>' + pt[2] + '</span>'; }).join('') + '<span><i style="background:#2d2747;border-radius:50%;"></i>평가액 변화(합계)</span>';
+    var tbl = '<table class="pv2-tbl"><thead><tr><th class="l">월</th><th>순입금</th><th>가격·기타</th><th>배당</th><th>평가액 변화</th><th>월말 평가액</th></tr></thead><tbody>'
+      + rows.slice().reverse().map(function(r) {
+        return '<tr><td class="l">' + r.month + '</td><td>' + pv2Signed(r.flow) + '</td><td>' + pv2Signed(r.price) + '</td><td style="color:#2f855a;">' + (r.div ? pv2Won(r.div) : '-') + '</td><td><b>' + pv2Signed(r.change) + '</b></td><td>' + pv2Won(r.value) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    document.getElementById('pv2Flow').innerHTML = '<div class="pv2-legend" style="margin-bottom:6px;">' + legend + '</div>'
+      + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;">' + g + '</svg>'
+      + (rows.length > show.length ? '<div class="pv2-note">차트는 최근 36개월만 표시합니다.</div>' : '')
+      + '<details class="pv2-details"><summary>월별 숫자 보기</summary><div style="overflow-x:auto;">' + tbl + '</div></details>'
+      + '<div class="pv2-note">가격·기타 = 평가액 변화 − 순입금 − 배당 (주가·환율 변동, 이자, 수수료 포함). 배당은 세금·수수료를 뺀 입금액. 순입금은 Name이 \'투자금\'인 입금·출금.</div>';
+  }
+
+  function pv2ContribKey() { return pv2Scope() + '|' + (pv2.period === 'CUSTOM' && pv2.custom ? 'CUSTOM:' + pv2.custom.start + ':' + pv2.custom.end : 'STD'); }
+  function pv2LoadContrib(force) {
+    var key = pv2ContribKey();
+    if (!force && (pv2.contrib[key] || pv2.contribLoading[key])) { pv2RenderContrib(); return; }
+    pv2.contribLoading[key] = true; pv2RenderContrib();
+    var req = { owner: currentOwner, accountOwner: currentAccountOwner, contrib: true };
+    if (pfCurrentAccount) req.account = pfCurrentAccount;
+    if (pv2.period === 'CUSTOM' && pv2.custom) { req.start = pv2.custom.start; if (pv2.custom.end) req.end = pv2.custom.end; }
+    fetch('/api/performance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) { if (!d.success) throw new Error(d.error || '계산 실패'); pv2.contrib[key] = d.contrib || {}; })
+      .catch(function(e) { pv2.contrib[key] = { _error: e.message }; })
+      .then(function() { pv2.contribLoading[key] = false; if (pv2ContribKey() === key) pv2RenderContrib(); });
+  }
+  function pv2RenderContrib() {
+    var el = document.getElementById('pv2Contrib'); if (!el) return;
+    var key = pv2ContribKey(), c = pv2.contrib[key];
+    if (!c) { el.innerHTML = '<div class="pv2-loading">⏳ 종목별 기여 계산 중… (시세를 새로 받아 수십 초 걸릴 수 있습니다)</div>'; return; }
+    if (c._error) { el.innerHTML = '<div class="pv2-loading" style="color:#e53e3e;">계산하지 못했습니다: ' + pfxEsc(c._error) + ' <button class="home-link" onclick="pv2LoadContrib(true)">다시 시도</button></div>'; return; }
+    var r = c[pv2.period === 'CUSTOM' ? 'CUSTOM' : pv2.period];
+    if (!r) { el.innerHTML = '<div class="pv2-loading">이 기간의 기여 자료가 없습니다.</div>'; return; }
+    var list = function(arr, pos) {
+      if (!arr.length) return '<div class="pv2-loading" style="padding:8px;">' + (pos ? '수익 낸 종목 없음' : '손실 낸 종목 없음') + '</div>';
+      var mx = Math.max.apply(null, arr.map(function(x) { return Math.abs(x.krw); }));
+      return arr.map(function(x) {
+        return '<div class="pv2-crow"><div class="pv2-cname"><b>' + pfxEsc(x.name || x.ticker) + '</b><small>' + pfxEsc(x.ticker) + '</small></div>'
+          + '<div class="pv2-cbar"><div style="width:' + (Math.abs(x.krw) / mx * 100).toFixed(1) + '%;background:' + (pos ? '#fc8181' : '#90cdf4') + ';"></div></div>'
+          + '<div class="pv2-cval">' + pv2Signed(x.krw) + '</div></div>';
+      }).join('');
+    };
+    el.innerHTML = '<div class="pv2-cgrid"><div><h4>👍 많이 번 종목</h4>' + list(r.top, true) + '</div><div><h4>👎 많이 잃은 종목</h4>' + list(r.bottom, false) + '</div></div>'
+      + '<div class="pv2-note">기여 = 기간 끝 평가액 − 시작 평가액 − 매수 + 매도 + 배당 (KRW). 전체 종목 합 ' + pv2Signed(r.total) + '원'
+      + (r.other ? ', 그 밖에 현금 환율·이자 등 ' + pv2Signed(r.other) + '원' : '') + '.</div>';
+  }
+
+  // 기존 기간 수익률 카드 대신 v2 성과 화면을 불러온다
+  (function() {
+    var prevLPC = window.loadPerfCard;
+    window.loadPerfCard = function(refresh) {
+      if (window.FIMA_FLAGS && FIMA_FLAGS.v2) { pv2Load(refresh); return; }
+      return prevLPC(refresh);
     };
   })();
 
