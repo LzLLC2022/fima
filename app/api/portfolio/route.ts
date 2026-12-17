@@ -43,6 +43,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetValues, LEDGER_SHEET_NAME, MASTER_SHEET_NAME } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
+import { readHoldings, resolveAssetClass } from '@/lib/holdings';
 import { getStockPrice, getExchangeRate, getNaverBondInfo, BOND_META, getAnnualDividendPerShare } from '@/lib/stock';
 
 /**
@@ -146,9 +147,10 @@ export async function POST(req: NextRequest) {
     // ── 시트 데이터 읽기 ──
     // 원장(Ledger)과 마스터(Master) 시트를 동시에 읽는다.
     // 마스터 시트: 지역별 통화 코드(region→currency) 매핑 정보를 보관
-    const [ledgerData, masterData] = await Promise.all([
+    const [ledgerData, masterData, holdingAttrs] = await Promise.all([
       getSheetValues(spreadsheetId, LEDGER_SHEET_NAME),
       getSheetValues(spreadsheetId, MASTER_SHEET_NAME).catch(() => [] as any[][]),
+      readHoldings(spreadsheetId).catch(() => ({} as Awaited<ReturnType<typeof readHoldings>>)),  // 자산군 등 종목 속성(없으면 기본 분류)
     ]);
 
     if (ledgerData.length < 2) return NextResponse.json(EMPTY);
@@ -428,6 +430,14 @@ export async function POST(req: NextRequest) {
           ? calcMaturityEval(p.ticker, netQty, purAmtFXForBond)
           : null,
       };
+
+      // 자산군(Holdings 시트 값, 없으면 이름·티커로 추정) · 목표가·손절가·메모
+      const ac = resolveAssetClass(holdingAttrs, { ticker: p.ticker, name: displayName, assetType: p.assetType });
+      const ha = holdingAttrs[String(p.ticker).toUpperCase().replace(/\.(KS|KQ)$/, '')];
+      Object.assign(item, {
+        assetClass: ac.assetClass, assetClassDefault: ac.isDefault,
+        strategyTag: ha?.strategyTag || '', targetPrice: ha?.targetPrice ?? null, stopPrice: ha?.stopPrice ?? null, memo: ha?.memo || '',
+      });
 
       // 자산 유형에 따라 stocks 배열(주식·ETF) 또는 funds 배열(펀드·채권)에 분류
       const at = p.assetType.toLowerCase();

@@ -1028,6 +1028,18 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* 자산군 표시 칩 */
+    .ac-chip { display:inline-block; font-size:0.72em; font-weight:600; padding:0 5px; border-radius:4px; margin-left:4px; vertical-align:1px; }
+    .ac-현금 { background:#edf2f7; color:#4a5568; }
+    .ac-성장주 { background:#f0ecff; color:#6b46c1; }
+    .ac-지수 { background:#e6fffa; color:#2c7a7b; }
+    .ac-인컴·커버드콜 { background:#fffaf0; color:#b7791f; }
+    .ac-채권 { background:#f0fff4; color:#2f855a; }
+    .ac-chip.ac-default { opacity:0.75; border:1px dashed currentColor; }
+    #holdModal table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+    #holdModal th { text-align:left; padding:6px; color:#fff; font-weight:600; white-space:nowrap; }
+    #holdModal td { padding:5px 6px; border-bottom:1px solid #f0eef8; vertical-align:middle; }
+    #holdModal select, #holdModal input { width:100%; padding:5px 6px; border:1px solid #e5e1f5; border-radius:6px; font-size:0.8rem; font-family:inherit; box-sizing:border-box; }
     .pin-modal .pin-btns-close { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
     .pin-modal .pin-btn-cancel {
       padding: 8px 18px; border: 1px solid #e5e1f5; border-radius: 7px;
@@ -1047,6 +1059,23 @@
 <body>
 
 <!-- ===================== 정보 변경 모달 ===================== -->
+<!-- ===================== 자산군 분류 모달 (Holdings 시트) ===================== -->
+<div id="holdModalBackdrop" class="pin-modal-backdrop" onclick="if(event.target===this)closeHoldingsModal()">
+  <div class="pin-modal" id="holdModal" style="width:960px;">
+    <h3>🏷 자산군 분류 · 종목 메모</h3>
+    <div style="font-size:0.78rem;color:#718096;margin:-8px 0 10px;line-height:1.5;">
+      자산군은 홈의 배분 막대·리밸런싱·알림에 쓰입니다. 점선 칩은 이름으로 추정한 기본값이며, 저장하면 Holdings 시트에 기록됩니다.
+    </div>
+    <div id="holdMix" style="margin-bottom:10px;"></div>
+    <div id="holdBody" style="max-height:55vh;overflow:auto;"></div>
+    <p id="holdMsg" class="pin-error"></p>
+    <div class="pin-btns">
+      <button class="pin-btn-cancel" onclick="closeHoldingsModal()">닫기</button>
+      <button class="pin-btn-ok" id="holdOkBtn" onclick="saveHoldingsModal()">저장</button>
+    </div>
+  </div>
+</div>
+
 <div id="pinModalBackdrop" class="pin-modal-backdrop" onclick="if(event.target===this)closePinModal()">
   <div class="pin-modal">
     <h3>⚙️ 정보 변경</h3>
@@ -1111,6 +1140,39 @@
     <p id="tgModalMsg" class="pin-error"></p>
     <div class="pin-btns">
       <button class="pin-btn-ok" id="tgOkBtn" onclick="submitTelegramChange()">텔레그램 설정 저장</button>
+    </div>
+
+    <hr class="info-divider" />
+
+    <!-- ── 점검 알림 기준값 섹션 (Master 시트 2행) ── -->
+    <div class="info-section-title">🔔 점검 알림 기준값 <span style="font-weight:400;color:#a0aec0;font-size:0.85em;">(홈 '점검 필요'와 텔레그램에 함께 적용)</span></div>
+    <div style="display:flex;gap:10px;">
+      <div class="pin-field" style="flex:1;">
+        <label>단일 종목 집중 %</label>
+        <input type="number" id="alConcPct" step="1" min="1" max="100" placeholder="20" />
+      </div>
+      <div class="pin-field" style="flex:1;">
+        <label>목표비중 이탈 ±%p</label>
+        <input type="number" id="alDriftPct" step="1" min="1" max="50" placeholder="5" />
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <div class="pin-field" style="flex:1;">
+        <label>현금 목표 % <span style="font-weight:400;color:#a0aec0;font-size:0.85em;">(비우면 없음)</span></label>
+        <input type="number" id="alCashTarget" step="1" min="0" max="100" placeholder="없음" />
+      </div>
+      <div class="pin-field" style="flex:1;">
+        <label>현금 허용 ±%p</label>
+        <input type="number" id="alCashBand" step="1" min="1" max="50" placeholder="10" />
+      </div>
+    </div>
+    <div class="pin-field">
+      <label>현금 목표가 없을 때 과다 기준 %</label>
+      <input type="number" id="alCashMax" step="1" min="1" max="100" placeholder="25" />
+    </div>
+    <p id="alModalMsg" class="pin-error"></p>
+    <div class="pin-btns">
+      <button class="pin-btn-ok" id="alOkBtn" onclick="submitAlertSettings()">기준값 저장</button>
     </div>
 
     <div class="pin-btns-close">
@@ -1267,6 +1329,7 @@
       <div class="card collapsible-card" id="ovStockCard">
         <div class="card-title card-collapse-header" onclick="toggleCardCollapse('ovStockCard', event)">
           <span>📈 Stock(ETF) 현황</span>
+          <span style="margin-left:auto;margin-right:8px;"><button class="btn btn-reset-filter v2-only" style="padding:3px 10px;font-size:0.75rem;" onclick="event.stopPropagation();openHoldingsModal()" title="종목별 자산군·전략 태그·목표가·손절가·메모">🏷 자산군 분류</button></span>
           <span class="collapse-icon-btn" title="접기/펼치기">▼</span>
         </div>
         <div class="card-collapse-body">
@@ -3215,6 +3278,7 @@
     document.getElementById('tgModalMsg').style.color = '#e53e3e';
     document.getElementById('tgOkBtn').disabled = false;
     document.getElementById('tgOkBtn').textContent = '텔레그램 설정 저장';
+    loadAlertSettingsForm();
     fetch('/api/auth/change-telegram?owner=' + encodeURIComponent(currentOwner))
       .then(function(r) { return r.json(); })
       .then(function(d) {
@@ -3226,6 +3290,45 @@
         }
       })
       .catch(function() {});
+  }
+
+  // ── 점검 알림 기준값 (Master 시트) ────────────────────────────
+  function loadAlertSettingsForm() {
+    var msg = document.getElementById('alModalMsg');
+    msg.textContent = ''; msg.style.color = '#e53e3e';
+    ['alConcPct','alDriftPct','alCashTarget','alCashBand','alCashMax'].forEach(function(id) { document.getElementById(id).value = ''; });
+    fetch('/api/alert-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: currentOwner }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (!d.success) return;
+        var st = d.settings;
+        document.getElementById('alConcPct').value    = st.concentrationPct;
+        document.getElementById('alDriftPct').value   = st.driftBandPct;
+        document.getElementById('alCashTarget').value = st.targetCashPct === null ? '' : st.targetCashPct;
+        document.getElementById('alCashBand').value   = st.cashBandPct;
+        document.getElementById('alCashMax').value    = st.cashMaxPct;
+      }).catch(function() {});
+  }
+
+  function submitAlertSettings() {
+    var msg = document.getElementById('alModalMsg');
+    var btn = document.getElementById('alOkBtn');
+    var v = function(id, def) { var x = document.getElementById(id).value.trim(); return x === '' ? def : x; };
+    var body = {
+      owner: currentOwner, action: 'save',
+      concentrationPct: v('alConcPct', 20), driftBandPct: v('alDriftPct', 5),
+      targetCashPct: document.getElementById('alCashTarget').value.trim(),
+      cashBandPct: v('alCashBand', 10), cashMaxPct: v('alCashMax', 25),
+    };
+    btn.disabled = true; btn.textContent = '저장 중...';
+    fetch('/api/alert-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        btn.disabled = false; btn.textContent = '기준값 저장';
+        if (!d.success) { msg.style.color = '#e53e3e'; msg.textContent = d.error || '저장 실패'; return; }
+        msg.style.color = '#38a169'; msg.textContent = '저장했습니다.';
+      })
+      .catch(function(e) { btn.disabled = false; btn.textContent = '기준값 저장'; msg.style.color = '#e53e3e'; msg.textContent = e.message; });
   }
 
   function closePinModal() {
@@ -3407,6 +3510,7 @@
         document.body.appendChild(db);
       }
     }
+    if (!FIMA_FLAGS.v2) document.querySelectorAll('.v2-only').forEach(function(el) { el.style.display = 'none'; });
     if (!FIMA_FLAGS.v2 && !document.getElementById('fimaV2Badge')) {
       var b = document.createElement('div');
       b.id = 'fimaV2Badge';
@@ -5172,6 +5276,83 @@
     renderPositionTable('ovFundSection',  data.funds,  false);
   }
 
+  // ── 자산군 칩 · 분류 모달 ───────────────────────────────────
+  var AC_LIST = ['현금', '성장주', '지수', '인컴·커버드콜', '채권'];
+  function acChipHtml(item) {
+    if (!(window.FIMA_FLAGS && FIMA_FLAGS.v2) || !item.assetClass) return '';
+    return '<span class="ac-chip ac-' + item.assetClass + (item.assetClassDefault ? ' ac-default' : '') + '" title="'
+      + (item.assetClassDefault ? '기본 분류(이름으로 추정) — 🏷 자산군 분류에서 바꿀 수 있습니다' : '자산군') + '">' + item.assetClass + '</span>';
+  }
+  function escAttr(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+  function renderHoldMix(items, cashKRW) {
+    var sums = {}; var total = cashKRW || 0;
+    AC_LIST.forEach(function(c) { sums[c] = 0; });
+    sums['현금'] = cashKRW || 0;
+    items.forEach(function(it) {
+      var sel = document.querySelector('#holdBody select[data-t="' + it.ticker + '"]');
+      var c = sel ? sel.value : it.assetClass;
+      sums[c] = (sums[c] || 0) + (it.marketValue || 0); total += it.marketValue || 0;
+    });
+    var bar = '', legend = '';
+    var colors = { '현금': '#a0aec0', '성장주': '#7c6ce0', '지수': '#38b2ac', '인컴·커버드콜': '#d69e2e', '채권': '#48bb78' };
+    AC_LIST.forEach(function(c) {
+      var p = total > 0 ? sums[c] / total * 100 : 0;
+      if (p > 0) bar += '<div style="width:' + p + '%;background:' + colors[c] + ';" title="' + c + ' ' + p.toFixed(1) + '%"></div>';
+      legend += '<span style="margin-right:10px;white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + colors[c] + ';margin-right:3px;"></span>' + c + ' ' + p.toFixed(1) + '%</span>';
+    });
+    document.getElementById('holdMix').innerHTML = '<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:#edf2f7;">' + bar + '</div>'
+      + '<div style="font-size:0.75rem;color:#4a5568;margin-top:5px;">' + legend + '</div>';
+  }
+
+  function openHoldingsModal() {
+    var d = window._lastOverviewData;
+    var msg = document.getElementById('holdMsg');
+    msg.textContent = ''; msg.style.color = '#e53e3e';
+    document.getElementById('holdModalBackdrop').classList.add('open');
+    if (!d || !d.success) { document.getElementById('holdBody').innerHTML = '<div style="padding:12px;color:#718096;">현황을 먼저 조회해 주세요.</div>'; document.getElementById('holdMix').innerHTML = ''; return; }
+    var items = (d.stocks || []).concat(d.funds || []);
+    var h = '<table><thead><tr><th>종목</th><th style="width:130px;">자산군</th><th style="width:110px;">전략 태그</th><th style="width:95px;">목표가</th><th style="width:95px;">손절가</th><th>메모(매수 근거)</th></tr></thead><tbody>';
+    items.forEach(function(it) {
+      var opts = AC_LIST.map(function(c) { return '<option' + (c === it.assetClass ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+      h += '<tr data-ticker="' + escAttr(it.ticker) + '" data-name="' + escAttr(it.name) + '">'
+        + '<td><strong>' + escAttr(it.name) + '</strong><div style="font-size:0.72rem;color:#a0aec0;">' + escAttr(it.ticker) + (it.assetClassDefault ? ' · 기본 분류' : '') + '</div></td>'
+        + '<td><select data-t="' + escAttr(it.ticker) + '" onchange="renderHoldMix(window._holdItems, window._holdCash)">' + opts + '</select></td>'
+        + '<td><input data-f="strategyTag" value="' + escAttr(it.strategyTag) + '" placeholder="예: 월배당"></td>'
+        + '<td><input data-f="targetPrice" value="' + escAttr(it.targetPrice || '') + '" inputmode="decimal"></td>'
+        + '<td><input data-f="stopPrice" value="' + escAttr(it.stopPrice || '') + '" inputmode="decimal"></td>'
+        + '<td><input data-f="memo" value="' + escAttr(it.memo) + '"></td></tr>';
+    });
+    h += '</tbody></table>';
+    document.getElementById('holdBody').innerHTML = h;
+    window._holdItems = items; window._holdCash = d.totalCashKRW || 0;
+    renderHoldMix(items, window._holdCash);
+  }
+
+  function closeHoldingsModal() { document.getElementById('holdModalBackdrop').classList.remove('open'); }
+
+  function saveHoldingsModal() {
+    var msg = document.getElementById('holdMsg'), btn = document.getElementById('holdOkBtn');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#holdBody tbody tr'));
+    if (!rows.length) return;
+    var items = rows.map(function(tr) {
+      var o = { ticker: tr.dataset.ticker, name: tr.dataset.name, assetClass: tr.querySelector('select').value };
+      tr.querySelectorAll('input[data-f]').forEach(function(inp) { o[inp.dataset.f] = inp.value.trim(); });
+      return o;
+    });
+    btn.disabled = true; btn.textContent = '저장 중...';
+    fetch('/api/holdings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: currentOwner, action: 'save', items: items }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        btn.disabled = false; btn.textContent = '저장';
+        if (!d.success) { msg.style.color = '#e53e3e'; msg.textContent = d.error || '저장 실패'; return; }
+        msg.style.color = '#38a169'; msg.textContent = d.saved + '개 종목을 저장했습니다.';
+        portfolioLoaded = false; loadPortfolioData(true);
+        setTimeout(closeHoldingsModal, 700);
+      })
+      .catch(function(e) { btn.disabled = false; btn.textContent = '저장'; msg.style.color = '#e53e3e'; msg.textContent = e.message; });
+  }
+
   function renderPositionTable(sectionId, items, showDividend) {
     const sec = document.getElementById(sectionId);
     if (!items || items.length === 0) {
@@ -5315,7 +5496,7 @@
       let row = `<tr data-region="${item.region}">
         <td data-ticker="${safeTicker}" style="cursor:pointer;white-space:nowrap;" onclick="showStockDetail(this.dataset.ticker,event)">
           <span style="color:#7c6ce0;text-decoration:underline dotted;font-weight:700;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;" title="${safeName}">${safeName}</span>
-          <div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">${safeTicker}</div>
+          <div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">${safeTicker}${acChipHtml(item)}</div>
         </td>
         <td class="num" style="color:#4a5568;">${purStr}</td>
         <td class="num">${curStr}</td>
