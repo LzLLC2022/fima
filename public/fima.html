@@ -6068,7 +6068,7 @@
           var monStr = st.monthlyReturnPct !== null
             ? '<span style="color:' + pnlCol(st.monthlyReturnPct) + '">' + fmtPct(st.monthlyReturnPct) + '</span>'
               + (st.monthStartPrice > 0 && st.currentPrice > 0
-                ? '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">' + (st.mtdBasis === 'buy' ? '매수가 ' : '') + fmtPrice(st.monthStartPrice) + ' → ' + fmtPrice(st.currentPrice) + curSfx(cur) + '</div>' : '')
+                ? '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;white-space:normal;">' + (st.mtdBasis === 'buy' ? '매수가 ' : '') + fmtPrice(st.monthStartPrice) + ' → ' + fmtPrice(st.currentPrice) + curSfx(cur) + '</div>' : '')
             : '<span style="color:#a0aec0">-</span>';
           // 해외주식: KRW 환산 PnL% (FX 효과 반영) = (mvKRW − buyKRW) / buyKRW × 100
           var pctKRWVal = (!isKRW && st.buyCostKRW > 0 && st.marketValueKRW != null)
@@ -6140,8 +6140,10 @@
             + (pfShowTR ? pfTrCells(gainFX + (isKRW ? (Number(st.cumDividendKRW) || 0) : (Number(st.cumDividendFX) || 0)),
                 Number(st.buyCostFX) || 0, fmtFX, cur,
                 pfContrib((Number(st.pnlKRW) || 0) + (Number(st.cumDividendKRW) || 0))) : '')
-            + '<td style="text-align:right;">' + annStr
-              + '<div style="font-size:0.8em;color:#718096;margin-top:2px;">MTD ' + monPctStr + '</div></td>'
+            + '<td style="text-align:right;">'
+              + '<div>' + '<span style="display:inline-block;min-width:30px;margin-right:4px;font-size:0.72em;font-weight:700;color:#718096;background:#edf2f7;border-radius:3px;padding:0 4px;text-align:center;">YTD</span>' + annStr + '</div>'
+              + '<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #e2e8f0;">' + '<span style="display:inline-block;min-width:30px;margin-right:4px;font-size:0.72em;font-weight:700;color:#718096;background:#edf2f7;border-radius:3px;padding:0 4px;text-align:center;">MTD</span>' + monStr + '</div>'
+              + '</td>'
             + '</tr>';
           }).join('');
           return hdr + rows;
@@ -7513,7 +7515,7 @@
           var monStr = st.monthlyReturnPct !== null
             ? '<span style="color:' + pnlCol(st.monthlyReturnPct) + '">' + fmtPct(st.monthlyReturnPct) + '</span>'
               + (st.monthStartPrice > 0 && st.currentPrice > 0
-                ? '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">' + (st.mtdBasis === 'buy' ? '매수가 ' : '') + fmtPrice(st.monthStartPrice) + ' → ' + fmtPrice(st.currentPrice) + ' ' + cur + '</div>' : '')
+                ? '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;white-space:normal;">' + (st.mtdBasis === 'buy' ? '매수가 ' : '') + fmtPrice(st.monthStartPrice) + ' → ' + fmtPrice(st.currentPrice) + ' ' + cur + '</div>' : '')
             : '<span style="color:#a0aec0">-</span>';
           // 해외주식: KRW 환산 PnL% (FX 효과 반영) = (mvKRW − buyKRW) / buyKRW × 100
           var pctKRWVal = (!isKRW && st.buyCostKRW > 0 && st.marketValueKRW != null)
