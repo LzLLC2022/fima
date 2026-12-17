@@ -3398,6 +3398,14 @@
     if (FIMA_FLAGS.debug) {
       var dc = document.getElementById('pfDebugCard');
       if (dc) dc.classList.remove('hidden');
+      // 디버그는 탭을 닫을 때까지 유지되므로, 켜져 있음을 항상 표시하고 끄기 링크 제공
+      if (!document.getElementById('fimaDebugBadge')) {
+        var db = document.createElement('div');
+        db.id = 'fimaDebugBadge';
+        db.style.cssText = 'position:fixed;right:14px;bottom:' + (FIMA_FLAGS.v2 ? 14 : 50) + 'px;z-index:9000;background:#b7791f;color:#fff;font-size:0.75rem;padding:6px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
+        db.innerHTML = '🔍 디버그 모드(숫자 대조) · <a href="?debug=0" style="color:#fff3c4;">끄기</a>';
+        document.body.appendChild(db);
+      }
     }
     if (!FIMA_FLAGS.v2 && !document.getElementById('fimaV2Badge')) {
       var b = document.createElement('div');
