@@ -1,0 +1,37 @@
+name: Performance Precompute (Daily)
+
+on:
+  schedule:
+    # KST 매일 06:30 = UTC 21:30 (미국장 마감 후, 07:00 보유종목 리포트 전)
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+    inputs:
+      owner:
+        description: '특정 Owner만 계산 (비워두면 전체)'
+        required: false
+        default: ''
+
+jobs:
+  precompute:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Precompute daily valuations
+        run: |
+          OWNER="${{ github.event.inputs.owner }}"
+          BODY="{}"
+          if [ -n "$OWNER" ]; then
+            BODY="{\"owner\":\"$OWNER\"}"
+          fi
+          RESPONSE=$(curl -s -w "\n%{http_code}" --max-time 120 \
+            -X POST https://fima.lim.kr/api/performance/precompute \
+            -H "Authorization: Bearer ${{ secrets.REPORT_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+          BODY_RESP=$(echo "$RESPONSE" | head -n -1)
+          echo "HTTP Status: $HTTP_CODE"
+          echo "$BODY_RESP" | python3 -m json.tool 2>/dev/null || echo "$BODY_RESP"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Error: API returned $HTTP_CODE"
+            exit 1
+          fi

@@ -1512,6 +1512,16 @@
 
       <div id="pfLoading" style="text-align:center;padding:40px;color:#718096;display:none;">⏳ 데이터 조회 중... (역사적 시세 포함, 수십 초 소요될 수 있습니다)</div>
       <div id="pfError" style="color:#e53e3e;padding:16px;display:none;"></div>
+
+      <!-- 기간 수익률(TWR·XIRR·MDD) — 개편 베타(?v2=1) -->
+      <div class="card hidden" id="perfCard" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <div style="font-weight:700;color:#2d2747;">📈 기간 수익률 <span style="font-size:0.72rem;font-weight:400;color:#a0aec0;">입출금 영향 제외(TWR) · 연환산(XIRR) · 최대낙폭(MDD)</span></div>
+          <button class="btn btn-reset-filter" style="padding:4px 10px;font-size:0.75rem;" onclick="loadPerfCard(true)">다시 계산</button>
+        </div>
+        <div id="perfBody" style="overflow-x:auto;"></div>
+        <div id="perfNote" style="font-size:0.72rem;color:#a0aec0;margin-top:6px;line-height:1.5;"></div>
+      </div>
       <div id="pfContent" style="display:none;">
 
         <!-- 기준값 디버그 패널 -->
@@ -5808,6 +5818,70 @@
     loadPortfolioAnalysis(true);
   }
 
+  // ── 기간 수익률 카드 (개편 베타) ─────────────────────────────
+  // 리포트 필터의 종료월은 반영하지 않는다(항상 오늘 기준). 계좌 필터만 반영.
+  var perfReqSeq = 0;
+  function loadPerfCard(refresh) {
+    var card = document.getElementById('perfCard');
+    if (!card) return;
+    card.classList.remove('hidden');
+    var bodyEl = document.getElementById('perfBody');
+    var noteEl = document.getElementById('perfNote');
+    bodyEl.innerHTML = '<div style="padding:14px;color:#718096;font-size:0.85rem;">⏳ 일별 평가액 계산 중... (처음 또는 다시 계산 시 수십 초)</div>';
+    noteEl.textContent = '';
+    var seq = ++perfReqSeq;
+    var req = { owner: currentOwner, accountOwner: currentAccountOwner };
+    if (pfCurrentAccount) req.account = pfCurrentAccount;
+    if (refresh) req.refresh = true;
+    fetch('/api/performance', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (seq !== perfReqSeq) return;
+      if (!d.success) { bodyEl.innerHTML = '<div style="color:#e53e3e;padding:10px;">오류: ' + (d.error || '알 수 없음') + '</div>'; return; }
+      if (!d.periods || !d.periods.length) { bodyEl.innerHTML = '<div style="padding:10px;color:#718096;">데이터가 없습니다.</div>'; return; }
+      window._lastPerfData = d;
+      var pct = function(v) {
+        if (v === null || v === undefined) return '<span style="color:#cbd5e0;">-</span>';
+        var p = v * 100, c = p > 0 ? '#c53030' : p < 0 ? '#2b6cb0' : '#2d2747';
+        return '<span style="color:' + c + ';">' + (p >= 0 ? '+' : '') + p.toFixed(2) + '%</span>';
+      };
+      var pp = function(v) {
+        if (v === null || v === undefined) return '';
+        var p = v * 100, c = p > 0 ? '#c53030' : p < 0 ? '#2b6cb0' : '#718096';
+        return '<div style="font-size:0.68rem;color:' + c + ';">' + (p >= 0 ? '+' : '') + p.toFixed(1) + '%p</div>';
+      };
+      var th = 'style="text-align:right;padding:6px 8px;color:#718096;font-weight:600;border-bottom:1px solid #e5e1f5;white-space:nowrap;"';
+      var td = 'style="text-align:right;padding:6px 8px;border-bottom:1px solid #f0eef8;white-space:nowrap;vertical-align:top;"';
+      var h = '<table style="width:100%;border-collapse:collapse;font-size:0.82rem;"><thead><tr>'
+        + '<th style="text-align:left;padding:6px 8px;color:#718096;font-weight:600;border-bottom:1px solid #e5e1f5;">기간</th>'
+        + '<th ' + th + ' title="입출금 시점·금액의 영향을 뺀 운용 성과">TWR</th>'
+        + '<th ' + th + ' title="입출금 시점까지 반영한 연환산 수익률 (30일 미만 기간은 표시 안 함)">XIRR(연)</th>'
+        + '<th ' + th + ' title="기간 중 고점 대비 최대 하락률">MDD</th>';
+      (d.benchmarks || []).forEach(function(b) { h += '<th ' + th + ' title="지수 수익률 / 아래: 내 TWR − 지수">' + b.label + '</th>'; });
+      h += '</tr></thead><tbody>';
+      d.periods.forEach(function(p) {
+        h += '<tr><td style="padding:6px 8px;border-bottom:1px solid #f0eef8;white-space:nowrap;vertical-align:top;">' + p.label
+          + '<div style="font-size:0.68rem;color:#a0aec0;">' + p.start.slice(2).replace(/-/g, '.') + '~</div></td>'
+          + '<td ' + td + '><strong>' + pct(p.twr) + '</strong></td>'
+          + '<td ' + td + '>' + pct(p.xirr) + '</td>'
+          + '<td ' + td + '>' + pct(p.mdd) + '</td>';
+        (d.benchmarks || []).forEach(function(b) { h += '<td ' + td + '>' + pct(p.bench[b.key]) + pp(p.excess[b.key]) + '</td>'; });
+        h += '</tr>';
+      });
+      h += '</tbody></table>';
+      bodyEl.innerHTML = h;
+      var t = d.computedAt ? new Date(d.computedAt) : null;
+      var note = '기준일 ' + d.endDate + ' · 평가액 ' + Math.round(d.lastValue).toLocaleString('ko-KR') + '원'
+        + (t ? ' · 계산 ' + t.toLocaleString('ko-KR', { hour12: false }) + (d.cached ? '(저장값)' : '(방금 계산)') : '')
+        + ' · 외부 입출금은 Name이 \'투자금\'인 입금·출금만 반영 · 지수는 배당 미포함 가격 지수';
+      if (d.missingPrices && d.missingPrices.length) note += '<br>⚠️ 시세를 못 받아 직전 거래 단가로 평가한 종목: ' + d.missingPrices.join(', ');
+      noteEl.innerHTML = note;
+    }).catch(function(e) {
+      if (seq !== perfReqSeq) return;
+      bodyEl.innerHTML = '<div style="color:#e53e3e;padding:10px;">오류: ' + e.message + '</div>';
+    });
+  }
+
   function resetPfFilter() {
     document.getElementById('pfAccount').value      = '';
     document.getElementById('pfStartMonth').value   = '';
@@ -5822,6 +5896,7 @@
   function loadPortfolioAnalysis(force) {
     if (pfAnalysisLoaded && !force) return;
     pfAnalysisLoaded = false;
+    if (window.FIMA_FLAGS && FIMA_FLAGS.v2) loadPerfCard(false);
 
     var loading = document.getElementById('pfLoading');
     var errEl   = document.getElementById('pfError');
