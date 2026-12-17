@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetValues } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
+import { readHoldings, resolveAssetClass } from '@/lib/holdings';
 import { getStockPrice, getAnnualDividendPerShare, get52WeekHighLow, getMostRecentDividend, getTTMDividendWithTaxBase } from '@/lib/stock';
 
 const REBALANCING_SHEET_NAME = 'Rebalancing';
@@ -65,6 +66,9 @@ export async function POST(req: NextRequest) {
       });
 
     // 현재가 + 주당연배당금(TTM) + 52주고저가 + 최근배당금(FWD계산용) 병렬 조회
+    // 자산군(Holdings 시트 값 우선, 없으면 기본 분류) — 리밸런싱 1단계 묶음용
+    const holdingAttrs = await readHoldings(spreadsheetId).catch(() => ({} as any));
+
     const [prices, divs, hls, recentDivs] = await Promise.all([
       Promise.all(filtered.map((it: any) => getStockPrice(it.ticker).catch(() => 0))),
       Promise.all(filtered.map((it: any) => getTTMDividendWithTaxBase(it.ticker).catch(() => ({ ttmAmount: 0, taxBaseTtm: 0, taxBaseRatio: 0 })))),
@@ -89,6 +93,7 @@ export async function POST(req: NextRequest) {
         weekHigh52:   hls[i].high || 0,
         weekLow52:    hls[i].low  || 0,
         fwdDivYield,
+        assetClass: it.ticker.toUpperCase() === 'CASH' ? '현금' : resolveAssetClass(holdingAttrs, { ticker: it.ticker, name: it.name }).assetClass,
       };
     });
 
