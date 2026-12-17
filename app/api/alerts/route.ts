@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     await mapLimit(currencies, 4, async c => { const s = FX_TICKERS[c]; if (!s) return; const q = await fetchQuote(s); if (q) fx[c] = q; });
 
     const alerts: AlertItem[] = evaluateAlerts({
-      totalKRW: pfRes.totalKRW, totalCashKRW: pfRes.totalCashKRW, items, settings, rebalTargets: rebal, quotes,
+      totalKRW: pfRes.totalKRW, totalCashKRW: pfRes.totalCashKRW, items, settings, rebalTargets: rebal, cash, quotes,
       favorites: favQuotes, exDivs,
     });
     const dc = dayChange({ items, cash, quotes, fx });

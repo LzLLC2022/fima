@@ -432,7 +432,7 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 | 매수 희망가 도달 | 관심종목 현재가 ≤ `BuyPrice` (시간별 cron이 텔레그램으로도 1회 발송) |
 | 단일 종목 집중 | 금융자산의 `ConcentrationPct`(20%) 이상 |
 | 현금 과다·부족 | 목표 `TargetCashPct` ± `CashBandPct`(10%p), 목표 없으면 `CashMaxPct`(25%) 초과 |
-| 목표비중 이탈 | Rebalancing 목표에서 ±`DriftBandPct`(5%p) 넘는 종목 (지역별) |
+| 목표비중 이탈 | Rebalancing 목표에서 ±`DriftBandPct`(5%p) 넘는 종목·현금 (지역별, 분모 = 지역 보유 평가액 + 지역 통화 현금) |
 | 손절가·목표가 도달 | Holdings 시트 `StopPrice` / `TargetPrice` |
 | 배당보다 큰 가격 손실 | 총수익이 마이너스 |
 | 비정상 배당률 | 50% 초과 |
@@ -486,7 +486,7 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 **`/api/rebalancing/save`**: 수정·삭제는 요청의 `region`과 같은 지역 행만 찾습니다(지역마다 CASH 행이 있어도 섞이지 않게).
 
-> ⚠️ **알려진 차이**: 홈 '목표비중 이탈' 알림([lib/alerts.ts](lib/alerts.ts) 3번 규칙)은 아직 **현금을 뺀 목표 종목 평가액 합**을 분모로 씁니다. ② 표(현금 포함)와 기준이 달라, 현금 목표를 넣으면 종목들이 실제보다 높게 이탈한 것으로 보일 수 있습니다. 또 알림은 계좌를 나누지 않고 지역 전체로 계산합니다.
+> 홈 '목표비중 이탈' 알림([lib/alerts.ts](lib/alerts.ts) 3번 규칙)도 같은 기준(지역 보유 평가액 전체 + 그 지역 통화 현금)으로 계산하고, CASH 행 목표도 판단합니다(이탈 종목 필터 목록에서는 CASH 제외). 단, 알림은 계좌를 나누지 않고 지역 전체로 계산합니다.
 
 ### 6-14. 관심종목 열 (3단계 L)
 
@@ -621,7 +621,7 @@ README의 'Account Owner 추가 방법' 참고. 요약: `OWNER_CONFIG`에 추가
 | **변경 후 즉시 반영 안 됨** | Vercel은 캐시 사용. 강제 새로고침(Ctrl+F5) 또는 fima.html 끝에 `?v=날짜` 쿼리 붙이는 패턴 권장 |
 | **main에 올렸는데 운영이 그대로 (Vercel 'success')** | dev 푸시로 같은 커밋의 Preview 배포만 생기고 main 푸시의 Production 배포가 안 만들어지는 경우가 있음(2026-12-17, 5b37b9e). GitHub API `repos/<저장소>/deployments`에서 해당 커밋에 `Production`이 있는지 확인 → 없으면 빈 커밋(`git commit --allow-empty`)을 dev → main으로 올려 다시 배포. 배포 확인은 새 코드에만 있는 문자열을 `curl`로 찾기 |
 | **배당·분할 행이 '0주 0'으로 보임** | Ledger의 Dividend 행은 금액이 Dividend 열에 있고 Quantity·Price가 빔. 거래 목록을 보여 줄 때 거래 유형별로 열을 고르거나, 매매만 보여 줄 곳은 Buy·Sell로 거르기 |
-| **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지 확인. 리밸런싱 ②·③·④는 현금 포함(2026-12-17 통일), 홈 이탈 알림은 아직 현금 제외 |
+| **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지 확인. 리밸런싱 ②·③·④와 홈 이탈 알림 모두 현금 포함(2026-12-17 통일). 알림은 계좌 구분 없이 지역 전체라 특정 계좌 화면과는 다를 수 있음 |
 
 ---
 
