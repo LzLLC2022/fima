@@ -3,12 +3,15 @@ import { getSheets, getSheetValues, appendRow, deleteRow } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
 
 const REBALANCING_SHEET_NAME = 'Rebalancing';
+/** 0부터 센 열 번호 → A, B, …, Z, AA … */
+function colName(i: number): string { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 
 /**
  * POST /api/rebalancing/save
  * Body: {
  *   owner,
  *   region?,
+ *   account?,                                        — 계좌별 목표(Account 열). 빈칸 = 공통 목표
  *   items?:         [{ ticker, targetPct }]          — 기존 항목 비중 수정
  *   newItems?:      [{ region, ticker, name, targetPct, divCycle?, divCount? }]  — 새 종목 추가
  *   deleteTickers?: string[]                         — 삭제할 종목 ticker 목록
@@ -16,7 +19,8 @@ const REBALANCING_SHEET_NAME = 'Rebalancing';
  */
 export async function POST(req: NextRequest) {
   try {
-    const { owner, region, items, newItems, deleteTickers } = await req.json().catch(() => ({}));
+    const { owner, region, account, items, newItems, deleteTickers } = await req.json().catch(() => ({}));
+    const acct = String(account ?? '').trim();
     if (!owner) return NextResponse.json({ error: 'owner 필요' }, { status: 400 });
 
     const spreadsheetId = getOwnerSheetId(owner);
@@ -37,14 +41,26 @@ export async function POST(req: NextRequest) {
     if (tickerIdx === -1) return NextResponse.json({ error: 'Ticker 컬럼 없음' }, { status: 400 });
 
     const sheets = await getSheets();
-    const sameRegion = (row: any[]) => !region || regionIdx === -1 || String(row[regionIdx] ?? '').trim() === String(region).trim();
+    // Account 열이 없으면 헤더 끝에 추가(계좌별 목표를 처음 저장할 때)
+    let acctIdx = headers.findIndex((h: string) => h === 'Account');
+    if (acctIdx === -1 && acct) {
+      acctIdx = headers.length;
+      headers.push('Account');
+      await sheets.spreadsheets.values.update({
+        spreadsheetId, range: `${REBALANCING_SHEET_NAME}!${colName(acctIdx)}1`,
+        valueInputOption: 'USER_ENTERED', requestBody: { values: [['Account']] },
+      });
+    }
+    const sameRegion = (row: any[]) =>
+      (!region || regionIdx === -1 || String(row[regionIdx] ?? '').trim() === String(region).trim())
+      && (acctIdx === -1 ? !acct : String(row[acctIdx] ?? '').trim() === acct);   // 같은 지역·같은 계좌 행만
     let updatedCount = 0;
     let deletedCount = 0;
     let addedCount   = 0;
 
     // ── 1. 기존 항목 비중 업데이트 ─────────────────────────
     if (items && Array.isArray(items) && items.length > 0 && wgtIdx !== -1) {
-      const colLetter = String.fromCharCode(65 + wgtIdx);
+      const colLetter = colName(wgtIdx);
       const rows = data.slice(1);
 
       for (const item of items) {
@@ -112,6 +128,7 @@ export async function POST(req: NextRequest) {
         if (freqIdx   !== -1) row[freqIdx]   = item.divCycle || '';
         if (cntIdx    !== -1) row[cntIdx]    = Number(item.divCount) || '';
         if (wgtIdx    !== -1) row[wgtIdx]    = Number(item.targetPct) || 0;
+        if (acctIdx   !== -1) row[acctIdx]   = acct;
 
         await appendRow(spreadsheetId, REBALANCING_SHEET_NAME, row);
         addedCount++;

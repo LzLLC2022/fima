@@ -127,8 +127,26 @@ const EMPTY = { success: true, cash: [], stocks: [], funds: [],
  * @param filters.accountOwner 특정 계좌 오너로 필터링
  * @param filters.account      특정 계좌명으로 필터링
  */
+/**
+ * 한 번의 점검(알림)에서 계좌마다 이 API를 부를 때 시트·시세를 다시 읽지 않도록 하는 짧은 메모.
+ * 요청 바디에 _memo(점검 실행 id)를 줄 때만 쓴다. 일반 화면 요청은 항상 새로 읽는다.
+ */
+const MEMO = new Map<string, { at: number; p: Promise<any> }>();
+function memoize<T>(run: string | undefined, key: string, fn: () => Promise<T>): Promise<T> {
+  if (!run) return fn();
+  const now = Date.now();
+  MEMO.forEach((v, k) => { if (now - v.at > 120_000) MEMO.delete(k); });
+  const k = run + '|' + key;
+  const hit = MEMO.get(k);
+  if (hit) return hit.p;
+  const p = fn();
+  MEMO.set(k, { at: now, p });
+  return p;
+}
+
 export async function POST(req: NextRequest) {
   const filters = await req.json().catch(() => ({})); // JSON 파싱 실패 시 빈 객체로 대체
+  const run: string | undefined = typeof filters._memo === 'string' && filters._memo ? filters._memo : undefined;
 
   try {
     const spreadsheetId = getOwnerSheetId(filters.owner);
@@ -148,9 +166,9 @@ export async function POST(req: NextRequest) {
     // 원장(Ledger)과 마스터(Master) 시트를 동시에 읽는다.
     // 마스터 시트: 지역별 통화 코드(region→currency) 매핑 정보를 보관
     const [ledgerData, masterData, holdingAttrs] = await Promise.all([
-      getSheetValues(spreadsheetId, LEDGER_SHEET_NAME),
-      getSheetValues(spreadsheetId, MASTER_SHEET_NAME).catch(() => [] as any[][]),
-      readHoldings(spreadsheetId).catch(() => ({} as Awaited<ReturnType<typeof readHoldings>>)),  // 자산군 등 종목 속성(없으면 기본 분류)
+      memoize(run, 'ledger:' + spreadsheetId, () => getSheetValues(spreadsheetId, LEDGER_SHEET_NAME)),
+      memoize(run, 'master:' + spreadsheetId, () => getSheetValues(spreadsheetId, MASTER_SHEET_NAME).catch(() => [] as any[][])),
+      memoize(run, 'holdings:' + spreadsheetId, () => readHoldings(spreadsheetId).catch(() => ({} as Awaited<ReturnType<typeof readHoldings>>))),  // 자산군 등 종목 속성(없으면 기본 분류)
     ]);
 
     if (ledgerData.length < 2) return NextResponse.json(EMPTY);
@@ -317,11 +335,11 @@ export async function POST(req: NextRequest) {
     // 기준일이 없는 경우: 실시간 현재가 + 연간 배당 동시 조회
     const tickers      = Object.keys(posMap);
     const [priceResults, annDivResults] = await Promise.all([
-      Promise.allSettled(tickers.map(tk => getStockPrice(tk, endDateStr).catch(() => 0))),
+      Promise.allSettled(tickers.map(tk => memoize(run, 'px:' + tk + ':' + (endDateStr || ''), () => getStockPrice(tk, endDateStr).catch(() => 0)))),
       // 기준일 지정 시에는 연배당 조회 불필요 (현재 포트폴리오만 의미 있음)
       endDateStr
         ? Promise.resolve(tickers.map(() => ({ status: 'fulfilled' as const, value: 0 })))
-        : Promise.allSettled(tickers.map(tk => getAnnualDividendPerShare(tk).catch(() => 0))),
+        : Promise.allSettled(tickers.map(tk => memoize(run, 'div:' + tk, () => getAnnualDividendPerShare(tk).catch(() => 0)))),
     ]);
     const priceMap: Record<string, number> = {};
     const annDivMap: Record<string, number> = {};
@@ -353,7 +371,7 @@ export async function POST(req: NextRequest) {
 
     if (uniqueCurrencies.length > 0) {
       const rateResults = await Promise.allSettled(
-        uniqueCurrencies.map(c => getExchangeRate(c, endDateStr))
+        uniqueCurrencies.map(c => memoize(run, 'fx:' + c + ':' + (endDateStr || ''), () => getExchangeRate(c, endDateStr)))
       );
       uniqueCurrencies.forEach((c, i) => {
         const r = rateResults[i];

@@ -8,7 +8,9 @@ const REBALANCING_SHEET_NAME = 'Rebalancing';
 
 /**
  * POST /api/rebalancing
- * Body: { owner, region? }
+ * Body: { owner, region?, account? }
+ *   account를 주면 그 계좌 행(Account 열 = 계좌명)을 돌려주고, 없으면 계좌가 빈 '공통' 행을 돌려준다.
+ *   응답 source: 'account'(계좌 목표) | 'shared'(공통 목표로 대신) | 'none'
  * Returns: { items: Array<{ region, ticker, name, divCycle, divCount, targetPct, currentPrice }> }
  *
  * Rebalancing 시트 구조 (헤더 행):
@@ -16,13 +18,14 @@ const REBALANCING_SHEET_NAME = 'Rebalancing';
  */
 export async function POST(req: NextRequest) {
   try {
-    const { owner, region } = await req.json().catch(() => ({}));
+    const { owner, region, account } = await req.json().catch(() => ({}));
+    const acct = String(account ?? '').trim();
     if (!owner) return NextResponse.json({ error: 'owner 필요' }, { status: 400 });
 
     const spreadsheetId = getOwnerSheetId(owner);
     const data = await getSheetValues(spreadsheetId, REBALANCING_SHEET_NAME);
 
-    if (!data || data.length < 2) return NextResponse.json({ items: [] });
+    if (!data || data.length < 2) return NextResponse.json({ items: [], source: 'none' });
 
     const headers = data[0].map((h: any) => String(h ?? '').trim());
     const rows    = data.slice(1);
@@ -34,8 +37,10 @@ export async function POST(req: NextRequest) {
     const freqIdx   = ci('연배당주기');
     const cntIdx    = ci('연배당횟수');
     const wgtIdx    = ci('구성비중(%)');
+    const acctIdx   = ci('Account');
+    const rowAcct   = (r: any[]) => acctIdx !== -1 ? String(r[acctIdx] ?? '').trim() : '';
 
-    const filtered = rows
+    const inScope = rows
       .filter((r: any[]) => {
         const tk = tickerIdx !== -1 ? String(r[tickerIdx] ?? '').trim() : '';
         if (!tk) return false;
@@ -44,7 +49,11 @@ export async function POST(req: NextRequest) {
           if (rg !== region) return false;
         }
         return true;
-      })
+      });
+    // 계좌 목표가 있으면 그것, 없으면 공통(계좌 빈칸) 목표
+    const own = acct ? inScope.filter((r: any[]) => rowAcct(r) === acct) : [];
+    const source = own.length ? 'account' : 'shared';
+    const filtered = (own.length ? own : inScope.filter((r: any[]) => rowAcct(r) === ''))
       .map((r: any[]) => {
         const rawW = wgtIdx !== -1 ? r[wgtIdx] : 0;
         let numW: number;
@@ -57,6 +66,7 @@ export async function POST(req: NextRequest) {
 
         return {
           region:    regionIdx !== -1 ? String(r[regionIdx] ?? '').trim() : '',
+          account:   rowAcct(r),
           ticker:    tickerIdx !== -1 ? String(r[tickerIdx] ?? '').trim() : '',
           name:      nameIdx   !== -1 ? String(r[nameIdx]   ?? '').trim() : '',
           divCycle:  freqIdx   !== -1 ? String(r[freqIdx]   ?? '').trim() : '',

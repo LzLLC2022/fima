@@ -220,7 +220,7 @@ fima/
 | `Ledger` | 거래 원장 | 사용자 |
 | `Master` | 계좌·지역·통화·PIN·Email + **끝 열에 설정값**(텔레그램, 점검 기준값, 연금·배당 목표) | 사용자 (열은 앱이 추가) |
 | `Favorate` | 관심종목 `Group·Region·Ticker·BuyPrice·Memo` | 앱(첫 추가 시), BuyPrice·Memo 열도 앱이 추가 |
-| `Rebalancing` | 종목별 목표 비중 `Region·Ticker·Name·연배당주기·연배당횟수·구성비중(%)`. 지역마다 `CASH` 행(현금 목표) 가능 | 사용자 (시트가 있어야 저장됨). CASH 행은 앱이 첫 저장 때 추가 |
+| `Rebalancing` | 종목별 목표 비중 `Region·Ticker·Name·연배당주기·연배당횟수·구성비중(%)·Account`. **Account 빈칸 = 지역 공통 목표**, 계좌명 = 그 계좌 목표. 계좌·지역마다 `CASH` 행(현금 목표) 가능 | 사용자 (시트가 있어야 저장됨). Account 열과 계좌 행은 앱이 첫 저장 때 추가 |
 | `Targets` | 자산군 목표 `Account·Region·AssetClass·TargetPct·BandPct` | 앱(첫 저장) |
 | `Holdings` | 종목별 자산군·전략 태그·목표가·손절가·메모 | 앱(첫 저장) |
 | `LabAssets` | 부동산·부채 등 자산 현황 | 앱(첫 저장) |
@@ -430,14 +430,16 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 | 규칙 | 기준 |
 |---|---|
 | 매수 희망가 도달 | 관심종목 현재가 ≤ `BuyPrice` (시간별 cron이 텔레그램으로도 1회 발송) |
-| 단일 종목 집중 | 금융자산의 `ConcentrationPct`(20%) 이상 |
-| 현금 과다·부족 | 목표 `TargetCashPct` ± `CashBandPct`(10%p), 목표 없으면 `CashMaxPct`(25%) 초과 |
-| 목표비중 이탈 | Rebalancing 목표에서 ±`DriftBandPct`(5%p) 넘는 종목·현금 (지역별, 분모 = 지역 보유 평가액 + 지역 통화 현금) |
+| 단일 종목 집중 | **계좌별** — 한 종목이 그 계좌 자산의 `ConcentrationPct`(20%) 이상 |
+| 현금 과다·부족 | **계좌·지역별** — 현금 ÷ (보유 평가액 + 현금). 목표 = ② Rebalancing CASH 행 → ① Targets 현금 → Master `TargetCashPct`, ± `CashBandPct`(10%p). 목표가 모두 없으면 `CashMaxPct`(25%) 초과 |
+| 목표비중 이탈 | **계좌·지역별** — 그 계좌 종목 목표(없으면 공통 목표, 단 계좌가 목표 종목을 하나라도 가질 때만)에서 ±`DriftBandPct`(5%p) 넘는 종목. 분모 = 계좌·지역 보유 평가액 + 그 지역 현금. 현금은 위 현금 규칙에서 판단 |
 | 손절가·목표가 도달 | Holdings 시트 `StopPrice` / `TargetPrice` |
 | 배당보다 큰 가격 손실 | 총수익이 마이너스 |
 | 비정상 배당률 | 50% 초과 |
 | 배당락 예상 | `estimateNextExDiv` — 3영업일 이내 |
 | 52주 저점 근처 | 52주 범위 하위권 |
+
+비중 알림(집중·현금·이탈)은 계좌마다 운영 목표가 달라 **계좌별로** 계산합니다(2026-12-17). 홈에서 계좌를 고르면 그 계좌만, '전체'면 Master `Account` 열의 계좌마다 `/api/portfolio`를 부릅니다. 이때 바디에 `_memo`(점검 실행 id)를 넘겨 Ledger·Master·Holdings·시세·환율을 2분간 재사용합니다(일반 화면 요청은 메모 없음). 알림 id·제목에 계좌명이 들어가며(`drift:연금:KOREA`), 홈에서 누르면 리밸런싱의 그 계좌·지역이 선택됩니다.
 
 - 홈 계좌 선택 시 `account`를 보내 그 계좌만 점검합니다(텔레그램 일일 리포트는 항상 전체).
 - 사용자가 항목을 '확인'하면 7일 동안 숨김(브라우저 localStorage).
@@ -484,9 +486,9 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 **현금 행 저장 흐름**: 시트에 CASH 행이 없으면 `rbEnsureCashItem()`이 목표 0%의 가상 행(`_virtual: true`)을 `rbSheetItems`와 `rbAddedItems`에 넣습니다 → 💾 저장 때 `newItems`로 시트에 추가 → 저장 성공 시 `_virtual` 제거, 이후에는 `items`(수정)로 보냅니다. 다시 불러오면 이전 계좌·지역의 가상 행은 `rbAddedItems`에서 빠집니다.
 
-**`/api/rebalancing/save`**: 수정·삭제는 요청의 `region`과 같은 지역 행만 찾습니다(지역마다 CASH 행이 있어도 섞이지 않게).
+**계좌별 종목 목표**: `/api/rebalancing`은 `{owner, region, account}`를 받아 그 계좌 행을 주고, 없으면 공통 행을 `source: 'shared'`로 줍니다. 화면은 공통 목표를 보여 줄 때 안내를 띄우고, 💾 저장하면 표 전체를 그 계좌 행으로 새로 추가합니다(공통 행은 그대로). `/api/rebalancing/save`의 수정·삭제는 요청의 `region`·`account`가 같은 행만 찾고, Account 열이 없으면 헤더 끝에 만듭니다.
 
-> 홈 '목표비중 이탈' 알림([lib/alerts.ts](lib/alerts.ts) 3번 규칙)도 같은 기준(지역 보유 평가액 전체 + 그 지역 통화 현금)으로 계산하고, CASH 행 목표도 판단합니다(이탈 종목 필터 목록에서는 CASH 제외). 단, 알림은 계좌를 나누지 않고 지역 전체로 계산합니다.
+> 홈 '목표비중 이탈'·'현금' 알림([lib/alerts.ts](lib/alerts.ts))도 같은 기준(계좌·지역 보유 평가액 + 그 지역 현금)이고, 계좌별로 계산합니다(6-10 참고).
 
 ### 6-14. 관심종목 열 (3단계 L)
 
@@ -621,7 +623,7 @@ README의 'Account Owner 추가 방법' 참고. 요약: `OWNER_CONFIG`에 추가
 | **변경 후 즉시 반영 안 됨** | Vercel은 캐시 사용. 강제 새로고침(Ctrl+F5) 또는 fima.html 끝에 `?v=날짜` 쿼리 붙이는 패턴 권장 |
 | **main에 올렸는데 운영이 그대로 (Vercel 'success')** | dev 푸시로 같은 커밋의 Preview 배포만 생기고 main 푸시의 Production 배포가 안 만들어지는 경우가 있음(2026-12-17, 5b37b9e). GitHub API `repos/<저장소>/deployments`에서 해당 커밋에 `Production`이 있는지 확인 → 없으면 빈 커밋(`git commit --allow-empty`)을 dev → main으로 올려 다시 배포. 배포 확인은 새 코드에만 있는 문자열을 `curl`로 찾기 |
 | **배당·분할 행이 '0주 0'으로 보임** | Ledger의 Dividend 행은 금액이 Dividend 열에 있고 Quantity·Price가 빔. 거래 목록을 보여 줄 때 거래 유형별로 열을 고르거나, 매매만 보여 줄 곳은 Buy·Sell로 거르기 |
-| **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지 확인. 리밸런싱 ②·③·④와 홈 이탈 알림 모두 현금 포함(2026-12-17 통일). 알림은 계좌 구분 없이 지역 전체라 특정 계좌 화면과는 다를 수 있음 |
+| **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지, 계좌를 나눴는지 확인. 리밸런싱 ②·③·④와 홈 비중 알림 모두 계좌·지역별, 현금 포함(2026-12-17 통일) |
 
 ---
 

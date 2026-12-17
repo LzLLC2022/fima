@@ -6,11 +6,14 @@
  * evaluateAlerts()는 순수 함수다(시트·네트워크 없음). 홈 화면과 텔레그램이 같은 결과를 쓴다.
  *
  * 규칙(기본값은 Master 시트 기준값, alertSettings.ts):
- *   red    단일 종목 집중     한 종목이 금융자산의 20% 이상
+ *   ── 비중 알림은 계좌별(계좌마다 운영 목표가 다름) ──
+ *   red    단일 종목 집중     한 종목이 그 계좌 자산의 20% 이상
+ *   yellow 현금 과다·부족     계좌·지역 현금 비중이 목표 ±10%p 밖
+ *                             목표 = ② Rebalancing CASH 행 → ① Targets 현금 → Master TargetCashPct → 없으면 25% 초과
+ *   yellow 목표비중 이탈      계좌·지역 종목 목표(Rebalancing, 계좌 행 없으면 공통 행) 대비 ±5%p 밖(계좌·지역당 1건)
+ *                             현재비중 = 계좌·지역 보유 평가액 + 그 지역 현금 기준(리밸런싱 ② 표와 같음)
+ *   ── 종목 알림 ──
  *   red    손절가 도달        현재가 ≤ Holdings.StopPrice
- *   yellow 현금 과다·부족     현금 비중이 목표 ±10%p 밖(목표 없으면 25% 초과)
- *   yellow 목표비중 이탈      Rebalancing 시트 지역별 목표 대비 ±5%p 밖(지역당 1건)
- *                             현재비중 = 지역 보유 평가액 + 지역 통화 현금 기준(리밸런싱 ② 표와 같음), CASH 행도 판단
  *   yellow 배당보다 큰 하락   가격손실 > 누적배당, 그리고 총수익률 −10% 이하
  *   green  목표가 도달        현재가 ≥ Holdings.TargetPrice
  *   green  매수 희망가 도달   관심종목 현재가 ≤ Favorate.BuyPrice
@@ -33,6 +36,7 @@ export type AlertItem = {
   detail?: string;
   ticker?: string;
   region?: string;
+  account?: string;      // 계좌별 비중 알림의 계좌명
   tickers?: string[];    // 목표비중 이탈 종목(포트폴리오 '목표비중 이탈' 필터용)
   target: 'overview' | 'rebalance' | 'watchlist' | 'dividend';
   score: number;         // 같은 심각도 안에서 정렬(클수록 위)
@@ -45,23 +49,15 @@ export type PfItem = {
   targetPrice?: number | null; stopPrice?: number | null;
 };
 export type Quote = { price: number; prev: number; high52: number; low52: number; name?: string };
-export type RebalTarget = { region: string; ticker: string; name: string; targetPct: number };
+export type RebalTarget = { region: string; ticker: string; name: string; targetPct: number; account?: string };   // account 빈칸 = 공통 목표
+/** 계좌별 보유·현금(비중 알림용). cash.region은 Ledger 지역(KOREA/USA …) */
+export type AcctData = { account: string; totalKRW: number; items: PfItem[]; cash: { region: string; currency: string; amountKRW: number }[] };
+/** ① 자산군 목표 중 현금(계좌·지역별) */
+export type ClassCashTarget = { account: string; region: string; targetPct: number };
 export type FavQuote = { ticker: string; name: string; region: string; price: number; buyPrice: number };
 export type ExDivInfo = { date: string; businessDays: number; intervalDays: number };
 
 const normT = (t: string) => String(t || '').trim().toUpperCase().replace(/\.(KS|KQ)$/, '');
-/** 이탈 항목 개수 표시: "2종목", "2종목·현금", "현금" */
-function offLabel(tickers: string[]): string {
-  const hasCash = tickers.some(t => normT(t) === 'CASH'), n = tickers.length - (hasCash ? 1 : 0);
-  return (n ? n + '종목' : '') + (hasCash ? (n ? '·' : '') + '현금' : '');
-}
-/** 지역의 기준 통화: 그 지역 보유 종목의 통화(가장 많은 것), 없으면 KOREA→KRW, 그 외→USD */
-function regionCurrency(region: string, inRegion: { currency: string }[]): string {
-  const cnt: Record<string, number> = {};
-  inRegion.forEach(i => { const c = i.currency || 'KRW'; cnt[c] = (cnt[c] || 0) + 1; });
-  const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-  return best || (String(region).toUpperCase() === 'KOREA' ? 'KRW' : 'USD');
-}
 const pct1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
 export function evaluateAlerts(input: {
@@ -69,7 +65,9 @@ export function evaluateAlerts(input: {
   items: PfItem[];
   settings: AlertSettings;
   rebalTargets?: RebalTarget[];
-  cash?: { currency: string; amountKRW: number }[];   // 통화별 현금(목표비중 이탈 분모·CASH 행)
+  accounts?: AcctData[];            // 계좌별 데이터. 없으면 전체를 한 계좌로 본다
+  cash?: AcctData['cash'];          // accounts가 없을 때 전체 현금(지역별)
+  classCashTargets?: ClassCashTarget[];
   quotes?: Record<string, Quote>;
   favorites?: FavQuote[];
   exDivs?: Record<string, ExDivInfo>;
@@ -95,50 +93,82 @@ export function evaluateAlerts(input: {
     byTicker.set(k, g);
   }
 
-  // 1) 단일 종목 집중
-  byTicker.forEach((g, t) => {
-    const p = g.mv / totalKRW * 100;
-    if (p >= settings.concentrationPct) {
-      out.push({ id: `concentration:${t}`, rule: 'concentration', label: '집중', severity: 'red', ticker: t, target: 'overview', score: p,
-        title: `${g.name} 비중 ${pct1(p)}%`, detail: `기준 ${settings.concentrationPct}% 이상 — 한 종목에 금융자산이 몰려 있습니다.` });
-    }
-  });
+  // 1)~3) 비중 알림 — 계좌별
+  const accts: AcctData[] = input.accounts && input.accounts.length ? input.accounts
+    : [{ account: '', totalKRW, items, cash: input.cash || [{ region: '', currency: 'KRW', amountKRW: totalCashKRW }] }];
+  const U = (v: string) => String(v || '').trim().toUpperCase();
+  const tgAll = input.rebalTargets || [];
+  for (const A of accts) {
+    if (!(A.totalKRW > 0)) continue;
+    const ak = A.account;                          // id·표시용 계좌명('' = 전체)
+    const pre = ak ? `${ak} · ` : '';
+    const idp = ak ? `${ak}:` : '';
 
-  // 2) 현금 과다·부족
-  const cashPct = totalCashKRW / totalKRW * 100;
-  if (settings.targetCashPct !== null) {
-    const diff = cashPct - settings.targetCashPct;
-    if (Math.abs(diff) > settings.cashBandPct) {
-      out.push({ id: `cash:${diff > 0 ? 'over' : 'under'}`, rule: 'cash', label: '현금', severity: 'yellow', target: 'rebalance', score: Math.abs(diff),
-        title: `현금 ${diff > 0 ? '과다' : '부족'} ${pct1(cashPct)}%`, detail: `목표 ${settings.targetCashPct}% ±${settings.cashBandPct}%p 밖 (${diff > 0 ? '+' : ''}${pct1(diff)}%p)` });
-    }
-  } else if (cashPct > settings.cashMaxPct) {
-    out.push({ id: 'cash:over', rule: 'cash', label: '현금', severity: 'yellow', target: 'rebalance', score: cashPct - settings.cashMaxPct,
-      title: `현금 과다 ${pct1(cashPct)}%`, detail: `현금 목표가 없어 ${settings.cashMaxPct}% 초과로 판단 — 정보변경에서 목표를 정할 수 있습니다.` });
-  }
+    // 1) 단일 종목 집중 — 그 계좌 자산 대비
+    const mvBy = new Map<string, { name: string; mv: number }>();
+    A.items.forEach(i => { const k = normT(i.ticker); const g = mvBy.get(k) || { name: i.name, mv: 0 }; g.mv += i.marketValue || 0; mvBy.set(k, g); });
+    mvBy.forEach((g, t) => {
+      const p = g.mv / A.totalKRW * 100;
+      if (p >= settings.concentrationPct) {
+        out.push({ id: `concentration:${idp}${t}`, rule: 'concentration', label: '집중', severity: 'red', ticker: t, account: ak || undefined, target: 'overview', score: p,
+          title: `${pre}${g.name} 비중 ${pct1(p)}%`, detail: `기준 ${settings.concentrationPct}% 이상 — ${ak ? '이 계좌 자산' : '금융자산'}이 한 종목에 몰려 있습니다.` });
+      }
+    });
 
-  // 3) 목표비중 이탈 — 리밸런싱 ② 표와 같은 기준: 분모 = 지역 보유 평가액 전체 + 지역 통화 현금
-  if (input.rebalTargets && input.rebalTargets.length) {
-    const regions = Array.from(new Set(input.rebalTargets.map(r => r.region)));
+    // 계좌의 지역 목록(보유 종목·현금 지역)
+    const regions = Array.from(new Set([...A.items.map(i => U(i.region)), ...A.cash.map(c => U(c.region))].filter(Boolean)));
+    if (!regions.length) regions.push('');
     for (const region of regions) {
-      const tg = input.rebalTargets.filter(r => r.region === region);
-      const inRegion = items.filter(i => i.region === region);
-      const cur = regionCurrency(region, inRegion);
-      const cashKRW = (input.cash || []).filter(c => (c.currency || 'KRW') === cur).reduce((s, c) => s + (c.amountKRW || 0), 0);
-      const mvOf = (t: string) => normT(t) === 'CASH' ? cashKRW
-        : inRegion.filter(i => normT(i.ticker) === normT(t)).reduce((s, i) => s + (i.marketValue || 0), 0);
+      const inRegion = A.items.filter(i => !region || U(i.region) === region);
+      const cashKRW = A.cash.filter(c => !region || U(c.region) === region).reduce((s, c) => s + (c.amountKRW || 0), 0);
       const total = inRegion.reduce((s, i) => s + (i.marketValue || 0), 0) + cashKRW;
       if (!(total > 0)) continue;
-      const off = tg.map(r => ({ r, cur: mvOf(r.ticker) / total * 100 }))
+      const rgp = region ? `${region} ` : '';
+
+      // 이 계좌·지역 목표: 계좌 행 → 없으면 공통 행(계좌가 목표 종목을 하나라도 가질 때만)
+      const own = tgAll.filter(r => U(r.region) === region && (r.account || '') === ak && ak !== '');
+      let tg = own;
+      if (!tg.length) {
+        const shared = tgAll.filter(r => U(r.region) === region && !(r.account || ''));
+        const holdsAny = shared.some(r => normT(r.ticker) !== 'CASH' && inRegion.some(i => normT(i.ticker) === normT(r.ticker)));
+        tg = holdsAny || !ak ? shared : [];
+      }
+      if (tg.reduce((s, r) => s + (r.targetPct || 0), 0) <= 0) tg = [];
+
+      // 2) 현금 과다·부족 — 목표: ② CASH 행 → ① 현금 자산군 → Master
+      const cashPct = cashKRW / total * 100;
+      const cashRow = tg.filter(r => normT(r.ticker) === 'CASH')[0];
+      const classCash = (input.classCashTargets || []).filter(c => c.account === ak && U(c.region) === region)[0];
+      const tgtCash = cashRow ? cashRow.targetPct : classCash ? classCash.targetPct : settings.targetCashPct;
+      const tgtSrc = cashRow ? '종목 목표 현금 행' : classCash ? '자산군 현금 목표' : '정보변경 현금 목표';
+      if (tgtCash !== null && tgtCash !== undefined) {
+        const diff = cashPct - tgtCash;
+        if (Math.abs(diff) > settings.cashBandPct) {
+          out.push({ id: `cash:${idp}${region ? region + ':' : ''}${diff > 0 ? 'over' : 'under'}`, rule: 'cash', label: '현금', severity: 'yellow', target: 'rebalance',
+            account: ak || undefined, region: region || undefined, score: Math.abs(diff),
+            title: `${pre}${rgp}현금 ${diff > 0 ? '과다' : '부족'} ${pct1(cashPct)}%`, detail: `${tgtSrc} ${pct1(tgtCash)}% ±${settings.cashBandPct}%p 밖 (${diff > 0 ? '+' : ''}${pct1(diff)}%p)` });
+        }
+      } else if (cashPct > settings.cashMaxPct) {
+        out.push({ id: `cash:${idp}${region ? region + ':' : ''}over`, rule: 'cash', label: '현금', severity: 'yellow', target: 'rebalance',
+          account: ak || undefined, region: region || undefined, score: cashPct - settings.cashMaxPct,
+          title: `${pre}${rgp}현금 과다 ${pct1(cashPct)}%`, detail: `현금 목표가 없어 ${settings.cashMaxPct}% 초과로 판단 — 리밸런싱 ② 현금 행이나 정보변경에서 목표를 정할 수 있습니다.` });
+      }
+
+      // 3) 목표비중 이탈 — 종목만(현금은 2번에서)
+      const stockTg = tg.filter(r => normT(r.ticker) !== 'CASH');
+      if (!stockTg.length) continue;
+      const mvOf = (t: string) => inRegion.filter(i => normT(i.ticker) === normT(t)).reduce((s, i) => s + (i.marketValue || 0), 0);
+      const off = stockTg.map(r => ({ r, cur: mvOf(r.ticker) / total * 100 }))
         .map(x => ({ ...x, diff: x.cur - x.r.targetPct }))
         .filter(x => Math.abs(x.diff) > settings.driftBandPct)
         .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
       if (!off.length) continue;
-      const nm = (r: RebalTarget) => normT(r.ticker) === 'CASH' ? '현금' : (r.name || r.ticker);
-      const top = off.slice(0, 3).map(x => `${nm(x.r)} ${x.diff > 0 ? '+' : ''}${pct1(x.diff)}%p`).join(', ');
-      out.push({ id: `drift:${region}`, rule: 'drift', label: '이탈', severity: 'yellow', region, target: 'rebalance', score: Math.abs(off[0].diff),
-        tickers: off.map(x => normT(x.r.ticker)).filter(t => t !== 'CASH'),
-        title: `${region} 목표비중 이탈 ${offLabel(off.map(x => x.r.ticker))}`, detail: `${top}${off.length > 3 ? ' 외' : ''} (허용 ±${settings.driftBandPct}%p)` });
+      const top = off.slice(0, 3).map(x => `${x.r.name || x.r.ticker} ${x.diff > 0 ? '+' : ''}${pct1(x.diff)}%p`).join(', ');
+      const shared = !own.length && !!ak;
+      out.push({ id: `drift:${idp}${region}`, rule: 'drift', label: '이탈', severity: 'yellow', account: ak || undefined, region, target: 'rebalance', score: Math.abs(off[0].diff),
+        tickers: off.map(x => normT(x.r.ticker)),
+        title: `${pre}${region} 목표비중 이탈 ${off.length}종목`,
+        detail: `${top}${off.length > 3 ? ' 외' : ''} (허용 ±${settings.driftBandPct}%p${shared ? ', 공통 목표 기준' : ''})` });
     }
   }
 

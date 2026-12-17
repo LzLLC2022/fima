@@ -59,6 +59,9 @@ async function readRows(spreadsheetId: string): Promise<Row[]> {
   return out;
 }
 
+/** Targets 시트 전체 행(알림에서 계좌·지역별 현금 목표를 찾을 때) */
+export async function readAllTargetRows(spreadsheetId: string): Promise<Row[]> { return readRows(spreadsheetId); }
+
 /** 계좌·지역의 자산군 목표(없는 자산군은 목표 없음·기본 밴드) */
 export async function readTargets(spreadsheetId: string, account: string, region: string): Promise<{ targets: ClassTargets; stored: boolean }> {
   const t = emptyTargets();

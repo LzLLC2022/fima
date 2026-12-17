@@ -5728,6 +5728,15 @@
     var a = homeData && homeData.alerts.filter(function(x) { return x.id === id; })[0];
     if (!a) return;
     switchTab(a.target === 'rebalance' ? 'rebalance' : a.target === 'watchlist' ? 'watchlist' : 'overview');
+    if (a.target === 'rebalance' && a.account) {   // 계좌별 알림이면 그 계좌·지역을 골라 둔다
+      var sa = document.getElementById('rbAccount'), sr = document.getElementById('rbRegion');
+      var has = function(sel, v) { return sel && [].some.call(sel.options, function(o) { return o.value === v; }); };
+      if (has(sa, a.account)) {
+        sa.value = a.account;
+        if (a.region && has(sr, a.region)) sr.value = a.region;
+        if (typeof onRbFilterChange === 'function') onRbFilterChange();
+      }
+    }
   }
   function homeAlertHide(id) {
     var m = homeHidden(); m[id] = Date.now() + 7 * 24 * 3600 * 1000;
@@ -9457,6 +9466,7 @@
   var rbDivSortDir    = 0;    // 0=원본순, 1=배당율↓(내림), -1=배당율↑(오름)
   var rbTgtSortDir    = 0;    // 0=원본순, 1=목표비중↓(내림), -1=목표비중↑(오름)
   var rbDeletedTickers = []; // 삭제 예정 ticker 목록 (저장 시 시트에서 행 삭제)
+  var rbSource = 'none';      // 'account' 이 계좌 목표 | 'shared' 지역 공통 목표를 대신 보여 줌 | 'none'
   var rbAddedItems     = []; // 신규 추가 항목 [{region,ticker,name,targetPct,...}]
 
   var rbPrevRegion = ''; // Region 변경 감지용
@@ -9511,7 +9521,7 @@
     // Rebalancing 시트 + 포트폴리오 병렬 조회
     var p1 = fetch('/api/rebalancing', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ owner: currentOwner, region: region })
+      body: JSON.stringify({ owner: currentOwner, region: region, account: account })
     }).then(function(r) { return r.json(); });
 
     var p2 = fetch('/api/portfolio', {
@@ -9533,6 +9543,11 @@
         return;
       }
       rbSheetItems    = sd.items || [];
+      rbSource        = sd.source || 'none';
+      rbDeletedTickers = []; rbAddedItems = [];
+      if (rbSource === 'shared' && rbSheetItems.length)
+        document.getElementById('rbAlertBox').innerHTML = '<div class="alert" style="background:#fffaf0;border:1px solid #fbd38d;color:#975a16;font-size:0.82rem;">'
+          + '이 계좌(' + account + ')의 종목 목표가 아직 없어 <b>' + region + ' 공통 목표</b>를 보여 줍니다. 💾 저장하면 이 계좌 목표로 따로 저장되고, 이후 알림도 이 계좌 목표로 판단합니다.</div>';
       rbPortfolioData = pd;
       rbTargetState   = {};
       rbLoaded        = true;
@@ -10118,6 +10133,7 @@
     if (!hasChanges) { alert('저장할 데이터가 없습니다.'); return; }
 
     var region = document.getElementById('rbRegion').value;
+    var account = document.getElementById('rbAccount').value || '';
     var addedTickers = rbAddedItems.map(function(it) { return it.ticker; });
 
     // 기존 항목(시트에 이미 있는 것)의 비중만 updateItems에 담음
@@ -10133,6 +10149,16 @@
       var inp = document.querySelector('.rb-tgt[data-ticker="' + it.ticker + '"]');
       return Object.assign({}, it, { targetPct: inp ? (parseFloat(inp.value) || 0) : it.targetPct });
     });
+    // 공통 목표를 보고 있었다면: 지금 표 전체를 이 계좌 목표로 새로 저장(공통 행은 그대로 둠)
+    var copyToAccount = rbSource === 'shared' && !!account;
+    if (copyToAccount) {
+      finalNewItems = rbSheetItems.map(function(it) {
+        var inp = document.querySelector('.rb-tgt[data-ticker="' + it.ticker + '"]');
+        return { region: region, ticker: it.ticker, name: it.name || '', divCycle: it.divCycle || '', divCount: it.divCount || 0,
+                 targetPct: inp ? (parseFloat(inp.value) || 0) : (it.targetPct || 0) };
+      });
+      updateItems = [];
+    }
 
     var btn = document.getElementById('rbSaveBtn');
     if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
@@ -10144,9 +10170,10 @@
         body: JSON.stringify({
           owner: owner,
           region: region,
+          account: account,
           items: updateItems,
           newItems: finalNewItems,
-          deleteTickers: rbDeletedTickers
+          deleteTickers: copyToAccount ? [] : rbDeletedTickers
         }),
       });
       var data = await res.json();
@@ -10154,6 +10181,7 @@
       if (btn) { btn.style.display = 'none'; btn.disabled = false; btn.textContent = '💾 저장'; }
       // 저장 성공 후 상태 초기화
       rbAddedItems.forEach(function(it) { delete it._virtual; });   // 시트에 추가됨
+      if (copyToAccount) { rbSheetItems.forEach(function(it) { delete it._virtual; }); rbSource = 'account'; document.getElementById('rbAlertBox').innerHTML = ''; }
       rbDeletedTickers = [];
       rbAddedItems     = [];
       var parts = [];
