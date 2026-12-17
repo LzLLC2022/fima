@@ -1028,6 +1028,36 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* ── 홈(2단계): KPI · 점검 필요 · 자산군 배분 ── */
+    .home-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+    .home-card { background:#fff; border:1px solid #e5e1f5; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(45,39,71,0.05); min-width:0; }
+    .home-kpi { cursor:pointer; transition:border-color .15s; }
+    .home-kpi:hover { border-color:#c4b5fd; }
+    .home-kpi .k-label { font-size:0.78rem; color:#718096; font-weight:600; }
+    .home-kpi .k-value { font-size:1.45rem; font-weight:800; color:#2d2747; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .home-kpi .k-sub { font-size:0.8rem; margin-top:3px; color:#4a5568; min-height:1.2em; }
+    .home-alerts { grid-column:span 2; }
+    .home-card-title { display:flex; align-items:center; justify-content:space-between; font-size:0.88rem; font-weight:700; color:#2d2747; margin-bottom:10px; }
+    .home-card-title .sub { font-size:0.72rem; color:#a0aec0; font-weight:500; }
+    .al-row { display:flex; align-items:flex-start; gap:8px; padding:7px 4px; border-top:1px solid #f3f1fa; cursor:pointer; }
+    .al-row:first-child { border-top:none; }
+    .al-row:hover { background:#faf9ff; }
+    .al-dot { width:9px; height:9px; border-radius:50%; margin-top:5px; flex:none; }
+    .al-red { background:#e53e3e; } .al-yellow { background:#d69e2e; } .al-green { background:#38a169; } .al-gray { background:#a0aec0; }
+    .al-tag { font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#f0ecff; color:#6b46c1; flex:none; margin-top:1px; }
+    .al-main { flex:1; min-width:0; }
+    .al-title { font-size:0.84rem; font-weight:600; color:#2d3748; }
+    .al-detail { font-size:0.74rem; color:#718096; margin-top:1px; }
+    .al-hide { font-size:0.7rem; color:#a0aec0; background:none; border:1px solid #e2e8f0; border-radius:5px; padding:1px 6px; cursor:pointer; flex:none; }
+    .al-hide:hover { color:#4a5568; border-color:#cbd5e0; }
+    .home-link { font-size:0.74rem; color:#7c6ce0; cursor:pointer; background:none; border:none; padding:0; }
+    .skel { display:inline-block; background:linear-gradient(90deg,#edf2f7 25%,#f7fafc 50%,#edf2f7 75%); background-size:200% 100%; animation:skel 1.2s infinite; border-radius:6px; color:transparent !important; }
+    @keyframes skel { 0% { background-position:200% 0; } 100% { background-position:-200% 0; } }
+    @media (max-width: 768px) {
+      .home-grid { grid-template-columns:1fr; }
+      .home-alerts { grid-column:auto; }
+      #homeKpi1 { order:1; } #homeAlerts { order:2; } #homeKpi2 { order:3; } #homeKpi3 { order:4; } #homeAlloc { order:5; }
+    }
     /* 자산군 표시 칩 */
     .ac-chip { display:inline-block; font-size:0.72em; font-weight:600; padding:0 5px; border-radius:4px; margin-left:4px; vertical-align:1px; }
     .ac-현금 { background:#edf2f7; color:#4a5568; }
@@ -1958,6 +1988,38 @@
 
     <!-- ===================== 대시보드 탭 (구 실험실) ===================== -->
     <div id="tab-dashboard" class="tab-content active">
+
+      <!-- ── 홈(2단계): KPI 3개 · 점검 필요 · 자산군 배분 (v2 전용) ── -->
+      <div id="homeSection" class="home-grid v2-only">
+        <div class="home-card home-kpi" id="homeKpi1" onclick="switchTab('overview')" title="현황으로 이동">
+          <div class="k-label">금융자산</div>
+          <div class="k-value" id="hkTotal"><span class="skel">000,000,000</span></div>
+          <div class="k-sub" id="hkTotalSub"><span class="skel">오늘 +0,000,000</span></div>
+        </div>
+        <div class="home-card home-kpi" id="homeKpi2" onclick="switchTab('overview')" title="현황으로 이동">
+          <div class="k-label">총수익 <span style="font-weight:400;color:#a0aec0;">(평가손익+배당)</span></div>
+          <div class="k-value" id="hkReturn"><span class="skel">+00,000,000</span></div>
+          <div class="k-sub" id="hkReturnSub"><span class="skel">원금 대비 +00.0%</span></div>
+        </div>
+        <div class="home-card home-kpi" id="homeKpi3" onclick="switchTab('portfolio')" title="리포트로 이동">
+          <div class="k-label">올해 수익률 <span style="font-weight:400;color:#a0aec0;">(TWR)</span></div>
+          <div class="k-value" id="hkTwr"><span class="skel">+00.0%</span></div>
+          <div class="k-sub" id="hkTwrSub"><span class="skel">KOSPI 대비 +0.0%p</span></div>
+        </div>
+        <div class="home-card home-alerts" id="homeAlerts">
+          <div class="home-card-title"><span>🔎 점검 필요 <span id="homeAlertCount"></span></span>
+            <span class="sub"><span id="homeCheckedAt"></span> <button class="home-link" onclick="loadHome(true)" title="다시 확인">↻</button></span></div>
+          <div id="homeAlertList">
+            <div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div>
+            <div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div>
+            <div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div>
+          </div>
+        </div>
+        <div class="home-card" id="homeAlloc">
+          <div class="home-card-title"><span>🧩 자산군 배분</span><button class="home-link" onclick="openHoldingsModal()">분류하기</button></div>
+          <div id="homeAllocBody"><span class="skel" style="width:100%;height:14px;"></span><div style="height:70px;"></div></div>
+        </div>
+      </div>
       
       <!-- 시장 지수 섹션 -->
       <div class="market-index-section" style="background: #f8f9fb; padding: 16px; border-radius: 12px; margin-bottom: 24px;">
@@ -3327,6 +3389,7 @@
         btn.disabled = false; btn.textContent = '기준값 저장';
         if (!d.success) { msg.style.color = '#e53e3e'; msg.textContent = d.error || '저장 실패'; return; }
         msg.style.color = '#38a169'; msg.textContent = '저장했습니다.';
+        if (window.FIMA_FLAGS && FIMA_FLAGS.v2) { homeData = null; if (document.getElementById('tab-dashboard').classList.contains('active')) loadHome(true); }
       })
       .catch(function(e) { btn.disabled = false; btn.textContent = '기준값 저장'; msg.style.color = '#e53e3e'; msg.textContent = e.message; });
   }
@@ -3629,7 +3692,7 @@
     });
     if (tab === 'overview')   loadPortfolioData(false);
     if (tab === 'portfolio')  loadPortfolioAnalysis();
-    if (tab === 'dashboard')  { loadLabPortfolioAnalysis(); if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection(); }
+    if (tab === 'dashboard')  { if (window.FIMA_FLAGS && FIMA_FLAGS.v2) loadHome(false); loadLabPortfolioAnalysis(); if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection(); }
     if (tab === 'rebalance')  loadRebalanceData(false);
     if (tab === 'watchlist')  loadWatchlistData(false);
   }
@@ -5276,6 +5339,127 @@
     renderPositionTable('ovFundSection',  data.funds,  false);
   }
 
+  // ── 홈(2단계): KPI · 점검 필요 · 자산군 배분 ────────────────────
+  var homeKey = '', homeData = null, homeShowAll = false;
+  var AC_COLORS = { '현금': '#a0aec0', '성장주': '#7c6ce0', '지수': '#38b2ac', '인컴·커버드콜': '#d69e2e', '채권': '#48bb78' };
+  function homeHideKey() { return 'fimaAlertHide_' + currentOwner + '_' + (currentAccountOwner || ''); }
+  function homeHidden() {
+    try {
+      var m = JSON.parse(localStorage.getItem(homeHideKey()) || '{}'), now = Date.now(), out = {};
+      Object.keys(m).forEach(function(k) { if (m[k] > now) out[k] = m[k]; });
+      return out;
+    } catch (e) { return {}; }
+  }
+  function homeEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function homeSigned(v, unit) {
+    var c = v > 0 ? '#c53030' : v < 0 ? '#2b6cb0' : '#4a5568';
+    return '<span style="color:' + c + ';">' + (v > 0 ? '+' : '') + v + (unit || '') + '</span>';
+  }
+  function homeWon(v) { return Math.round(v).toLocaleString('ko-KR'); }
+
+  function loadHome(force) {
+    if (!currentOwner) return;
+    var key = currentOwner + '|' + (currentAccountOwner || '');
+    if (!force && homeKey === key && homeData) return;
+    homeKey = key; homeData = null;
+    ['hkTotal', 'hkTotalSub', 'hkReturn', 'hkReturnSub', 'hkTwr', 'hkTwrSub'].forEach(function(id) {
+      var el = document.getElementById(id); el.innerHTML = '<span class="skel">' + (id.indexOf('Sub') > 0 ? '로딩 중 0000000' : '000,000,000') + '</span>';
+    });
+    document.getElementById('homeAlertList').innerHTML = '<div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div><div class="al-row"><span class="skel" style="width:100%;height:30px;"></span></div>';
+    document.getElementById('homeAlertCount').textContent = '';
+    document.getElementById('homeCheckedAt').textContent = '확인 중…';
+    var body = JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner || undefined });
+    fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (homeKey !== key) return;
+        if (!d.success) throw new Error(d.error || '조회 실패');
+        homeData = d; renderHome();
+      })
+      .catch(function(e) {
+        if (homeKey !== key) return;
+        document.getElementById('homeAlertList').innerHTML = '<div style="color:#e53e3e;font-size:0.82rem;padding:6px 0;">점검 항목을 불러오지 못했습니다: ' + homeEsc(e.message) + '</div>';
+        document.getElementById('homeCheckedAt').textContent = '';
+        ['hkTotal', 'hkTotalSub', 'hkReturn', 'hkReturnSub'].forEach(function(id) { document.getElementById(id).textContent = '-'; });
+      });
+    // 올해 TWR (매일 미리 계산된 값, 없으면 계산)
+    fetch('/api/performance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function(r) { return r.json(); })
+      .then(function(p) {
+        if (homeKey !== key) return;
+        var y = p.success && (p.periods || []).filter(function(x) { return x.key === 'YTD'; })[0];
+        if (!y || y.twr === null || y.twr === undefined) { document.getElementById('hkTwr').textContent = '-'; document.getElementById('hkTwrSub').textContent = '계산할 기록이 부족합니다'; return; }
+        var v = Math.round(y.twr * 1000) / 10;
+        document.getElementById('hkTwr').innerHTML = homeSigned(v, '%');
+        var ex = function(k, label) { var e = y.excess && y.excess[k]; return e === null || e === undefined ? '' : label + ' 대비 ' + homeSigned(Math.round(e * 1000) / 10, '%p'); };
+        document.getElementById('hkTwrSub').innerHTML = [ex('KOSPI', 'KOSPI'), ex('SP500', 'S&P500')].filter(Boolean).join(' · ');
+      })
+      .catch(function() { if (homeKey === key) { document.getElementById('hkTwr').textContent = '-'; document.getElementById('hkTwrSub').textContent = ''; } });
+  }
+
+  function renderHome() {
+    var d = homeData; if (!d) return;
+    var s = d.summary;
+    document.getElementById('hkTotal').textContent = homeWon(s.totalKRW) + '원';
+    var dcPct = Math.round(s.dayChangePct * 100) / 100;
+    document.getElementById('hkTotalSub').innerHTML = '최근 거래일 ' + homeSigned(homeWon(s.dayChangeKRW), '원') + ' (' + homeSigned(dcPct, '%') + ')'
+      + (s.quoteMissing && s.quoteMissing.length ? ' <span style="color:#a0aec0;" title="시세 없음: ' + homeEsc(s.quoteMissing.join(', ')) + '">*</span>' : '');
+    var trPct = s.totalPurchaseKRW > 0 ? Math.round(s.totalReturnKRW / s.totalPurchaseKRW * 1000) / 10 : 0;
+    document.getElementById('hkReturn').innerHTML = homeSigned(homeWon(s.totalReturnKRW), '원');
+    document.getElementById('hkReturnSub').innerHTML = '원금 대비 ' + homeSigned(trPct, '%') + ' · 배당 ' + homeWon(s.totalDividendKRW || 0) + '원';
+
+    // 점검 필요
+    var hidden = homeHidden();
+    var visible = d.alerts.filter(function(a) { return !hidden[a.id]; });
+    var hiddenCnt = d.alerts.length - visible.length;
+    document.getElementById('homeAlertCount').innerHTML = visible.length ? '<span style="color:#e53e3e;">' + visible.length + '</span>' : '';
+    var t = new Date(d.checkedAt);
+    document.getElementById('homeCheckedAt').textContent = '확인 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    var html = '';
+    if (!visible.length) {
+      html = '<div style="padding:14px 4px;color:#38a169;font-size:0.85rem;">✅ 점검할 항목 없음</div>';
+    } else {
+      var list = homeShowAll ? visible : visible.slice(0, 5);
+      html = list.map(function(a) {
+        return '<div class="al-row" data-id="' + homeEsc(a.id) + '" onclick="homeAlertGo(this.dataset.id)">'
+          + '<span class="al-dot al-' + a.severity + '"></span><span class="al-tag">' + homeEsc(a.label) + '</span>'
+          + '<div class="al-main"><div class="al-title">' + homeEsc(a.title) + '</div>' + (a.detail ? '<div class="al-detail">' + homeEsc(a.detail) + '</div>' : '') + '</div>'
+          + '<button class="al-hide" title="7일 동안 홈에서 숨김" onclick="event.stopPropagation();homeAlertHide(this.parentNode.dataset.id)">확인</button></div>';
+      }).join('');
+      if (visible.length > 5) html += '<div style="text-align:center;padding-top:6px;"><button class="home-link" onclick="homeShowAll=!homeShowAll;renderHome()">' + (homeShowAll ? '접기' : '더 보기 (' + (visible.length - 5) + '건)') + '</button></div>';
+    }
+    if (hiddenCnt) html += '<div style="text-align:right;padding-top:4px;"><button class="home-link" style="color:#a0aec0;" onclick="homeAlertUnhideAll()">확인한 ' + hiddenCnt + '건 다시 보기</button></div>';
+    document.getElementById('homeAlertList').innerHTML = html;
+
+    // 자산군 배분
+    var al = s.allocation || [];
+    var bar = al.filter(function(x) { return x.pct > 0; }).map(function(x) {
+      return '<div style="width:' + x.pct + '%;background:' + AC_COLORS[x.assetClass] + ';" title="' + x.assetClass + ' ' + x.pct.toFixed(1) + '%"></div>';
+    }).join('');
+    var rows = al.map(function(x) {
+      return '<div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:2px 0;color:#4a5568;">'
+        + '<span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + AC_COLORS[x.assetClass] + ';margin-right:5px;"></span>' + x.assetClass + '</span>'
+        + '<span><strong>' + x.pct.toFixed(1) + '%</strong> <span style="color:#a0aec0;">' + homeWon(x.valueKRW / 10000) + '만</span></span></div>';
+    }).join('');
+    var defCnt = al.reduce(function(a, x) { return a + (x.defaultCount || 0); }, 0);
+    document.getElementById('homeAllocBody').innerHTML =
+      '<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:#edf2f7;cursor:pointer;" onclick="switchTab(\'rebalance\')" title="리밸런싱으로 이동">' + bar + '</div>'
+      + '<div style="margin-top:8px;">' + rows + '</div>'
+      + (defCnt ? '<div style="font-size:0.72rem;color:#a0aec0;margin-top:4px;">이름으로 추정한 기본 분류 ' + defCnt + '종목 포함</div>' : '');
+  }
+
+  function homeAlertGo(id) {
+    var a = homeData && homeData.alerts.filter(function(x) { return x.id === id; })[0];
+    if (!a) return;
+    switchTab(a.target === 'rebalance' ? 'rebalance' : a.target === 'watchlist' ? 'watchlist' : 'overview');
+  }
+  function homeAlertHide(id) {
+    var m = homeHidden(); m[id] = Date.now() + 7 * 24 * 3600 * 1000;
+    try { localStorage.setItem(homeHideKey(), JSON.stringify(m)); } catch (e) {}
+    renderHome();
+  }
+  function homeAlertUnhideAll() { try { localStorage.removeItem(homeHideKey()); } catch (e) {} renderHome(); }
+
   // ── 자산군 칩 · 분류 모달 ───────────────────────────────────
   var AC_LIST = ['현금', '성장주', '지수', '인컴·커버드콜', '채권'];
   function acChipHtml(item) {
@@ -5348,6 +5532,7 @@
         if (!d.success) { msg.style.color = '#e53e3e'; msg.textContent = d.error || '저장 실패'; return; }
         msg.style.color = '#38a169'; msg.textContent = d.saved + '개 종목을 저장했습니다.';
         portfolioLoaded = false; loadPortfolioData(true);
+        if (window.FIMA_FLAGS && FIMA_FLAGS.v2) { homeData = null; homeKey = ''; if (document.getElementById('tab-dashboard').classList.contains('active')) loadHome(true); }
         setTimeout(closeHoldingsModal, 700);
       })
       .catch(function(e) { btn.disabled = false; btn.textContent = '저장'; msg.style.color = '#e53e3e'; msg.textContent = e.message; });
