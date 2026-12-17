@@ -79,3 +79,24 @@ export async function fetchYtdQuote(ticker: string): Promise<{ symbol: string; p
   }
   return null;
 }
+
+/** 배당 이벤트(배당락일·주당 금액, 최근 2년). 한국 코드는 .KS → .KQ 순서로 찾는다. */
+export async function fetchDivEvents(ticker: string): Promise<{ symbol: string; events: { date: string; amount: number }[] } | null> {
+  if (isBondISIN(ticker)) return null;
+  const cands = isKoreanCode(ticker) ? [`${ticker}.KS`, `${ticker}.KQ`] : [ticker];
+  for (const s of cands) {
+    try {
+      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?interval=1mo&range=2y&events=div`, { headers: UA, cache: 'no-store' });
+      if (!res.ok) continue;
+      const r = (await res.json())?.chart?.result?.[0];
+      if (!r) continue;
+      const off = Number(r?.meta?.gmtoffset) || 0;
+      const events = Object.values((r?.events?.dividends || {}) as Record<string, { date: number; amount: number }>)
+        .map(d => ({ date: yahooBarDate(d.date, off), amount: Number(d.amount) || 0 }))
+        .filter(e => e.amount > 0)
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+      return { symbol: s, events };
+    } catch { /* 다음 후보 */ }
+  }
+  return null;
+}

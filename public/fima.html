@@ -1028,6 +1028,14 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* ── 3단계 묶음 J: 배당·연금 ── */
+    .inc-month { margin-bottom:12px; } .inc-mhead { display:flex; justify-content:space-between; align-items:baseline; padding:4px 2px; border-bottom:2px solid #ede9fe; }
+    .inc-mhead b { color:#2d2747; } .inc-mhead span { font-size:0.8rem; color:#6b46c1; font-weight:700; }
+    .pen-assump { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 12px; margin-bottom:12px; background:#faf9ff; border:1px solid #ede9fe; border-radius:8px; font-size:0.8rem; color:#4a5568; }
+    .pen-assump label { display:flex; align-items:center; gap:4px; }
+    .pen-assump input { width:80px; padding:3px 6px; border:1px solid #e2e8f0; border-radius:5px; font-family:inherit; font-size:0.8rem; text-align:right; }
+    .pen-assump input#paContrib { width:110px; }
+
     /* ── 3단계 묶음 I: 성과 탭 ── */
     body.fima-v2 #perfCard { display:none !important; }
     body.fima-v2 #pfContent > *:not(#pfDivCard):not(#pfTaxCard):not(#pfDebugCard) { display:none !important; }
@@ -1419,7 +1427,10 @@
     <!-- ===================== 3단계(v2): 시장 · 배당·연금 탭 — 내용은 시작할 때 기존 블록을 옮겨 채움 ===================== -->
     <div id="tab-market" class="tab-content"></div>
     <div id="tab-income" class="tab-content">
-      <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">배당 표는 성과 탭과 같은 조회 조건(계좌·기간)을 씁니다.</div>
+      <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">계좌는 성과 탭의 조회 조건을 따릅니다.</div>
+      <div class="card" id="incSumCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">💰 배당 요약 <span style="font-size:0.72rem;color:#a0aec0;font-weight:400;">세전</span></div><div id="incSummary"></div></div>
+      <div class="card" id="incCalCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">📅 다음 3개월 배당 캘린더</div><div id="incCal"></div></div>
+      <div class="card" id="incQualityCard" style="margin-bottom:14px;"><div class="card-title" style="margin-bottom:8px;">🔍 배당의 질 — 받은 배당 vs 가격 손익</div><div id="incQuality"></div></div>
     </div>
 
     <!-- ===================== 현황 탭 ===================== -->
@@ -2691,6 +2702,13 @@
 
         <!-- 10개년 타임라인 테이블 -->
         <div>
+          <div class="pen-assump" id="pensionAssump">
+            <b style="color:#4c51bf;">로드맵 가정값</b>
+            <label title="연금계좌 배당이 해마다 늘어나는 비율">배당 성장률 <input id="paGrowth" type="number" step="0.5" oninput="pensionAssumpChanged()"> %/년</label>
+            <label title="인출 시작 전까지 해마다 더 넣는 금액(지금 배당률로 배당이 늘어남)">연간 추가 납입 <input id="paContrib" type="text" inputmode="numeric" oninput="pensionAssumpChanged()"> 원</label>
+            <label title="이 해부터 연금계좌 배당을 받아 씀. 그 전에는 배당을 재투자">인출 시작 <input id="paWithdraw" type="number" oninput="pensionAssumpChanged()"> 년</label>
+            <label title="현재 가치로 환산할 때 쓰는 물가상승률">물가상승률 <input id="paInflation" type="number" step="0.5" oninput="pensionAssumpChanged()"> %</label>
+          </div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <h4 style="font-size: 0.85rem; font-weight: 700; color: #4a5568; margin: 0;">10개년 연도별 연금 수령 추정 (현재 연도부터 10년)</h4>
             <span id="pensionTableSubtitle" style="font-size: 0.75rem; color: #718096;">각 연도별 월 예상금액 &amp; 연금액</span>
@@ -11620,7 +11638,11 @@
           npsStartMonth: Number(parsed.npsStartMonth) || 1,
           npsMonthlyAmt: Number(parsed.npsMonthlyAmt) || 0,
           npsInflationRate: Math.max(0, Number(parsed.npsInflationRate) || 0),
-          accTargetMonthlyAmt: Number(parsed.accTargetMonthlyAmt) || 0
+          accTargetMonthlyAmt: Number(parsed.accTargetMonthlyAmt) || 0,
+          divGrowth: Number(parsed.divGrowth) || 0,
+          annualContrib: Number(parsed.annualContrib) || 0,
+          withdrawYear: Number(parsed.withdrawYear) || 0,
+          inflation: Math.max(0, Number(parsed.inflation) || 0)
         };
       } catch (e) {}
     }
@@ -11629,7 +11651,8 @@
       npsStartMonth: 1,
       npsMonthlyAmt: 0,
       npsInflationRate: 0,
-      accTargetMonthlyAmt: 0
+      accTargetMonthlyAmt: 0,
+      divGrowth: 0, annualContrib: 0, withdrawYear: 0, inflation: 0
     };
   }
 
@@ -11692,7 +11715,10 @@
     var npsInflationRate = infEl ? Math.max(0, Math.min(20, parseFloat(infEl.value) || 0)) : 0;
     var accTargetMonthlyAmt = unformatNumber(document.getElementById('inpPensionAccTargetMonthly').value);
 
+    // 로드맵 가정값 등 모달에 없는 값은 유지
+    var prevRaw = {}; try { prevRaw = JSON.parse(localStorage.getItem('fimaPensionConfig_' + ownerKey) || '{}') || {}; } catch (e) {}
     var data = {
+      divGrowth: prevRaw.divGrowth, annualContrib: prevRaw.annualContrib, withdrawYear: prevRaw.withdrawYear, inflation: prevRaw.inflation,
       npsStartYear: npsStartYear,
       npsStartMonth: npsStartMonth,
       npsMonthlyAmt: npsMonthlyAmt,
@@ -11771,9 +11797,12 @@
           var finalAnnualDiv = annualExpected > 0 ? annualExpected : (Number(data.totalDividendKRW) || 0);
           var finalMonthlyDiv = Math.round(finalAnnualDiv / 12);
 
+          var accValue = 0;
+          (data.stocks || []).concat(data.funds || []).forEach(function(x) { accValue += (Number(x.marketValue) || 0); });
           window._pensionDivCache[ownerKey] = {
             annualDiv: finalAnnualDiv,
-            monthlyDiv: finalMonthlyDiv
+            monthlyDiv: finalMonthlyDiv,
+            value: accValue
           };
           renderPensionTable(pensionAcc, window._pensionDivCache[ownerKey]);
         }
@@ -11785,7 +11814,40 @@
     }
   }
 
+  /**
+   * 연금계좌 예상 배당(연도별). 가정값이 없으면 매년 지금 값.
+   *  - 배당률 = 지금 예상 연배당 ÷ 계좌 평가액(종목)
+   *  - t년차 배당 = 원금 × 배당률 × (1+성장률)^t
+   *  - 인출 시작 전: 추가 납입 + 배당 재투자로 원금 증가, 배당은 합계에서 뺌
+   *  - 인출 시작 연도가 없으면 배당을 매년 받아 쓰고, 추가 납입은 매년 계속
+   */
+  function pensionProjection(cfg, divData, years) {
+    var D0 = divData ? (divData.annualDiv || 0) : 0, V0 = divData ? (divData.value || 0) : 0;
+    var g = (cfg.divGrowth || 0) / 100, C = cfg.annualContrib || 0, W = cfg.withdrawYear || 0;
+    var y0 = V0 > 0 ? D0 / V0 : 0, cap = V0, out = [];
+    years.forEach(function(yr, t) {
+      var div = V0 > 0 ? cap * y0 * Math.pow(1 + g, t) : D0 * Math.pow(1 + g, t);
+      var before = !!W && yr < W;
+      out.push({ ann: Math.round(div), counted: !before });
+      if (V0 > 0) cap += W ? (before ? C + div : 0) : C;
+    });
+    return out;
+  }
+
+  function pensionAssumpChanged() {
+    var ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
+    var raw = {}; try { raw = JSON.parse(localStorage.getItem('fimaPensionConfig_' + ownerKey) || '{}') || {}; } catch (e) {}
+    var num = function(id) { return Number(String(document.getElementById(id).value || '').replace(/[^0-9.\-]/g, '')) || 0; };
+    raw.divGrowth = Math.max(-50, Math.min(50, num('paGrowth')));
+    raw.annualContrib = Math.max(0, Math.round(num('paContrib')));
+    var w = Math.round(num('paWithdraw')); raw.withdrawYear = w >= 1990 && w <= 2200 ? w : 0;
+    raw.inflation = Math.max(0, Math.min(30, num('paInflation')));
+    localStorage.setItem('fimaPensionConfig_' + ownerKey, JSON.stringify(raw));
+    renderPensionTable(window._pensionAccLast, window._pensionDivCache ? window._pensionDivCache[ownerKey] : null);
+  }
+
   function renderPensionTable(pensionAcc, divData) {
+    window._pensionAccLast = pensionAcc;
     var theadRow = document.getElementById('pensionTableHeadRow');
     var tbody = document.getElementById('pensionTableBody');
     if (!theadRow || !tbody) return;
@@ -11858,10 +11920,12 @@
 
     // 3. 연금계좌 - 현황 (배당) 행
     bodyHtml += '<tr style="border-bottom:1px solid #edf2f7; background:#f0fdfa;">' +
-      '<td style="padding:10px 14px; color:#0d9488; font-weight:600; position:sticky; left:100px; background:#f0fdfa; z-index:1; border-right:2px solid #edf2f7; white-space:nowrap;">현황 (배당)</td>';
-    
-    years.forEach(function() {
-      bodyHtml += '<td style="padding:10px 8px; text-align:right;">' + makePensionCell(actualMonthlyDiv, actualAnnualDiv) + '</td>';
+      '<td style="padding:10px 14px; color:#0d9488; font-weight:600; position:sticky; left:100px; background:#f0fdfa; z-index:1; border-right:2px solid #edf2f7; white-space:nowrap;">예상 배당</td>';
+
+    var proj = pensionProjection(cfg, divData, years);
+    proj.forEach(function(pj) {
+      bodyHtml += '<td style="padding:10px 8px; text-align:right;' + (pj.counted ? '' : ' opacity:0.5;') + '"' + (pj.counted ? '' : ' title="인출 시작 전: 배당을 재투자하는 것으로 계산"') + '>'
+        + makePensionCell(Math.round(pj.ann / 12), pj.ann) + (pj.counted ? '' : '<div style="font-size:0.66rem;color:#a0aec0;">재투자</div>') + '</td>';
     });
     bodyHtml += '</tr>';
 
@@ -11888,15 +11952,35 @@
       '</td>';
     
     var yearTotals = [];
-    npsByYear.forEach(function(nps) {
-      var totMo = nps.mo + actualMonthlyDiv;
-      var totAnn = nps.ann + actualAnnualDiv;
+    npsByYear.forEach(function(nps, i) {
+      var pd = proj[i].counted ? proj[i].ann : 0;
+      var totMo = nps.mo + Math.round(pd / 12);
+      var totAnn = nps.ann + pd;
       yearTotals.push({ mo: totMo, ann: totAnn });
       bodyHtml += '<td style="padding:11px 8px; text-align:right;">' + makePensionCell(totMo, totAnn) + '</td>';
     });
     bodyHtml += '</tr>';
 
+    // 6. 현재 가치(물가상승률 반영) 행
+    if (cfg.inflation > 0) {
+      bodyHtml += '<tr style="background:#fff; color:#718096;"><td colspan="2" style="padding:9px 14px; position:sticky; left:0; background:#fff; z-index:1; border-right:2px solid #edf2f7; white-space:nowrap; font-size:0.76rem;">현황 합계 · 현재 가치 (물가 ' + cfg.inflation + '%)</td>';
+      yearTotals.forEach(function(tt, i) {
+        var f = Math.pow(1 + cfg.inflation / 100, i);
+        bodyHtml += '<td style="padding:9px 8px; text-align:right;">' + makePensionCell(Math.round(tt.mo / f), Math.round(tt.ann / f)) + '</td>';
+      });
+      bodyHtml += '</tr>';
+    }
+
     tbody.innerHTML = bodyHtml;
+
+    // 가정값 입력칸 채우기(입력 중인 칸은 건드리지 않음)
+    var fillA = function(id, v, fmt) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ? (fmt ? Number(v).toLocaleString('ko-KR') : v) : ''; };
+    fillA('paGrowth', cfg.divGrowth); fillA('paContrib', cfg.annualContrib, true); fillA('paWithdraw', cfg.withdrawYear); fillA('paInflation', cfg.inflation);
+    var ast = [];
+    if (cfg.divGrowth) ast.push('배당 ' + (cfg.divGrowth > 0 ? '+' : '') + cfg.divGrowth + '%/년');
+    if (cfg.annualContrib) ast.push('추가 납입 연 ' + formatPensionWon(cfg.annualContrib));
+    if (cfg.withdrawYear) ast.push(cfg.withdrawYear + '년부터 인출(그 전 재투자)');
+    if (subTitleEl && ast.length) subTitleEl.textContent += ' · 가정: ' + ast.join(', ');
 
     // ── 요약 카드 수치 갱신 ──
     var npsDateEl = document.getElementById('pensionSummaryNpsDate');
@@ -13732,8 +13816,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var div = document.getElementById('pfDivCard'), tax = document.getElementById('pfTaxCard');
     if (!div || !tax) return;
     if (where === 'income') {
-      var inc = document.getElementById('tab-income');
-      inc.appendChild(div); inc.appendChild(tax);
+      var inc = document.getElementById('tab-income'), q = document.getElementById('incQualityCard');
+      inc.insertBefore(div, q); inc.insertBefore(tax, q.nextSibling);
+      if (!v2PlaceDivCards.taxFolded) { v2PlaceDivCards.taxFolded = true; if (!tax.classList.contains('collapsed')) toggleCardCollapse(tax); }
     } else {
       var anchor = document.getElementById('pfStockCard');
       if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(div, anchor); anchor.parentNode.insertBefore(tax, anchor); }
@@ -14323,6 +14408,93 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     };
   })();
 
+  // ════════════════════════════════════════════════════════════
+  // 3단계 묶음 J: 배당·연금 탭 — 배당 요약, 3개월 캘린더, 배당의 질
+  // ════════════════════════════════════════════════════════════
+  var incState = { key: '', data: null, seq: 0 };
+  function incWon(v) { return Math.round(v || 0).toLocaleString('ko-KR'); }
+  function incTargetKey() { return 'fimaDivTarget_' + (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || ''); }
+  function incGetTarget() { return Number(localStorage.getItem(incTargetKey()) || 0) || 0; }
+
+  function incLoad(force) {
+    var key = (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || '');
+    document.getElementById('incomeNote').textContent = '계좌: ' + (pfCurrentAccount || '전체') + ' — 계좌는 성과 탭의 조회 조건을 따릅니다. 금액은 모두 세전(세금 빼기 전) 기준입니다.';
+    if (!force && incState.key === key && incState.data) { incRender(); return; }
+    incState.key = key; incState.data = null;
+    var seq = ++incState.seq;
+    var sk = '<div class="pv2-loading">⏳ 불러오는 중…</div>';
+    ['incSummary', 'incCal', 'incQuality'].forEach(function(id) { document.getElementById(id).innerHTML = sk; });
+    var req = { owner: currentOwner, accountOwner: currentAccountOwner };
+    if (pfCurrentAccount) req.account = pfCurrentAccount;
+    fetch('/api/dividends', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) { if (seq !== incState.seq) return; if (!d.success) throw new Error(d.error || '조회 실패'); incState.data = d; incRender(); })
+      .catch(function(e) {
+        if (seq !== incState.seq) return;
+        ['incSummary', 'incCal', 'incQuality'].forEach(function(id) { document.getElementById(id).innerHTML = '<div class="pv2-loading" style="color:#e53e3e;">불러오지 못했습니다: ' + pfxEsc(e.message) + '</div>'; });
+      });
+  }
+
+  function incSetTarget(v) {
+    var n = Math.round(Number(String(v).replace(/[^0-9.]/g, '')) || 0);
+    if (n > 0) localStorage.setItem(incTargetKey(), String(n)); else localStorage.removeItem(incTargetKey());
+    incRender();
+  }
+
+  function incRender() {
+    var d = incState.data; if (!d) return;
+    var r = d.received || {};
+    var expMo = (d.expectedAnnualKRW || 0) / 12;
+    var target = incGetTarget();
+    var pct = target > 0 ? expMo / target * 100 : null;
+    document.getElementById('incSummary').innerHTML = '<div class="pv2-tiles">'
+      + '<div class="pv2-tile"><span>올해 받은 배당</span><b>' + incWon(r.thisYearGross) + '</b><small>' + new Date().getFullYear() + '년 1월부터</small></div>'
+      + '<div class="pv2-tile"><span>최근 12개월 월평균</span><b>' + incWon((r.last12Gross || 0) / 12) + '</b><small>세후 월 ' + incWon((r.last12Net || 0) / 12) + ' · 12개월 세금 ' + incWon(r.last12Tax) + '</small></div>'
+      + '<div class="pv2-tile pv2-main"><span>예상 연배당 (지금 보유 기준)</span><b>' + incWon(d.expectedAnnualKRW) + '</b><small>월 ' + incWon(expMo) + ' · 최근 12개월 주당 배당 × 수량</small></div>'
+      + '<div class="pv2-tile"><span>목표 월 현금흐름 대비</span><b>' + (pct === null ? '<span style="color:#a0aec0;font-size:0.95rem;">목표 미설정</span>' : '<span style="color:' + (pct >= 100 ? '#2f855a' : '#6b46c1') + ';">' + pct.toFixed(1) + '%</span>') + '</b>'
+      + (pct === null ? '' : '<div class="pfx-bar" style="height:6px;"><div style="height:6px;width:' + Math.min(100, pct) + '%;background:' + (pct >= 100 ? '#48bb78' : '#9f7aea') + ';"></div></div>')
+      + '<small>목표 월 <input id="incTargetInp" value="' + (target ? target.toLocaleString('ko-KR') : '') + '" placeholder="예: 3,000,000" onchange="incSetTarget(this.value)" style="width:110px;padding:2px 6px;border:1px solid #e5e1f5;border-radius:5px;font-size:0.75rem;font-family:inherit;"> 원</small></div>'
+      + '</div>';
+
+    // 캘린더: 지급 예정월로 묶음
+    var cal = (d.calendar || []).slice().sort(function(a, b) { return a.payDate < b.payDate ? -1 : a.payDate > b.payDate ? 1 : 0; });
+    if (!cal.length) {
+      document.getElementById('incCal').innerHTML = '<div class="pv2-loading">앞으로 3개월 안에 예상되는 배당이 없습니다.</div>';
+    } else {
+      var byM = {}, order = [];
+      cal.forEach(function(c) { var m = c.payDate.slice(0, 7); if (!byM[m]) { byM[m] = []; order.push(m); } byM[m].push(c); });
+      var total = cal.reduce(function(s, c) { return s + c.amountKRW; }, 0);
+      var html = '<div class="pv2-note" style="margin:0 0 8px;">3개월 예상 합계 <b style="color:#2d2747;">' + incWon(total) + '원</b> · ' + cal.length + '건</div>';
+      order.forEach(function(m) {
+        var list = byM[m], sum = list.reduce(function(s, c) { return s + c.amountKRW; }, 0);
+        html += '<div class="inc-month"><div class="inc-mhead"><b>' + m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월</b><span>' + incWon(sum) + '원 · ' + list.length + '건</span></div>'
+          + '<table class="pv2-tbl" style="min-width:0;"><thead><tr><th class="l">지급(예상)</th><th class="l">종목</th><th>배당락</th><th>주당</th><th>예상 금액</th></tr></thead><tbody>'
+          + list.map(function(c) {
+            var cur = c.currency || 'KRW', perStr = cur === 'KRW' ? incWon(c.perShare) + '원' : Number(c.perShare).toFixed(4).replace(/0+$/, '').replace(/\.$/, '') + ' ' + cur;
+            return '<tr><td class="l">' + c.payDate.slice(5).replace('-', '/') + '</td><td class="l"><b>' + pfxEsc(c.name || c.ticker) + '</b> <small style="color:#a0aec0;">' + pfxEsc(c.ticker) + '</small>'
+              + (c.past ? ' <span class="pfx-tag" style="background:#fefcbf;color:#975a16;">배당락 지남</span>' : '') + '</td>'
+              + '<td>' + c.exDate.slice(5).replace('-', '/') + '</td><td>' + perStr + '</td><td><b>' + incWon(c.amountKRW) + '</b></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      });
+      html += '<div class="pv2-note">지난 배당 기록의 간격으로 추정한 일정입니다(예상). 금액은 최근 4번 주당 배당의 중앙값 × 지금 보유 수량, 세전. 지급일은 한국 월배당 배당락+3영업일, 한국 분기·반기 +50일, 해외 +1~5영업일로 어림합니다.</div>';
+      document.getElementById('incCal').innerHTML = html;
+    }
+
+    // 배당의 질
+    var q = d.quality || [];
+    if (!q.length) { document.getElementById('incQuality').innerHTML = '<div class="pv2-loading">배당을 받은 보유 종목이 없습니다.</div>'; return; }
+    var bad = q.filter(function(x) { return x.lossOverDiv; });
+    document.getElementById('incQuality').innerHTML =
+      '<div class="pv2-note" style="margin:0 0 8px;">' + (bad.length ? '⚠️ <b style="color:#c53030;">' + bad.length + '개 종목</b>은 받은 배당보다 가격 손실이 큽니다 — 배당을 받아도 원금이 줄고 있습니다.' : '받은 배당보다 가격 손실이 큰 종목은 없습니다.') + '</div>'
+      + '<div style="overflow-x:auto;"><table class="pv2-tbl"><thead><tr><th class="l">종목</th><th>받은 배당</th><th>가격 손익</th><th>총수익</th><th class="l">판단</th></tr></thead><tbody>'
+      + q.map(function(x) {
+        return '<tr' + (x.lossOverDiv ? ' style="background:#fff5f5;"' : '') + '><td class="l"><b>' + pfxEsc(x.name || x.ticker) + '</b> <small style="color:#a0aec0;">' + pfxEsc(x.ticker) + '</small></td>'
+          + '<td style="color:#2f855a;">' + incWon(x.divKRW) + '</td><td>' + pv2Signed(x.pnl) + '</td><td><b>' + pv2Signed(x.totalReturnKRW) + '</b></td>'
+          + '<td class="l" style="font-size:0.76rem;">' + (x.lossOverDiv ? '<span style="color:#c53030;font-weight:700;">가격 손실 &gt; 배당</span>' : x.pnl < 0 ? '<span style="color:#975a16;">배당이 손실을 메움</span>' : '<span style="color:#2f855a;">가격도 이익</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+      + '<div class="pv2-note">받은 배당은 지금 보유분 기준 누적(세전), 가격 손익은 평가손익입니다.</div>';
+  }
+
   // 최종 switchTab 감싸기(기존 감싸기들 다음): v2 막대 강조와 새 탭 로딩
   (function() {
     var prev = window.switchTab;
@@ -14343,6 +14515,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (tab === 'portfolio') v2PlaceDivCards('perf');
       if (tab === 'income') {
         v2PlaceDivCards('income');
+        incLoad(false);
         if (typeof loadLabPortfolioAnalysis === 'function') loadLabPortfolioAnalysis();
         if (typeof updateLabPension === 'function') updateLabPension();
         if (typeof loadPortfolioAnalysis === 'function') loadPortfolioAnalysis();
