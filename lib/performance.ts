@@ -219,12 +219,14 @@ export function buildDailySeries(opts: {
     return fxCursor[cur](day) || latestRate[region] || 1;
   };
 
-  undated.forEach(apply);
+  // 날짜 없는 입출금도 리포트 순투자액에 들어가므로, 첫날의 외부 흐름으로 잡는다
+  let undatedFlow = 0;
+  undated.forEach(tx => { undatedFlow += apply(tx); });
 
   const out: DailyPoint[] = [];
   let ti = 0;
   for (let day = start; day <= end; day = addDays(day, 1)) {
-    let flow = 0;
+    let flow = day === start ? undatedFlow : 0;
     while (ti < dated.length && dated[ti].date! <= day) flow += apply(dated[ti++]);
 
     // 시세 커서는 매일 전진시켜야 하므로 보유 여부와 무관하게 호출
