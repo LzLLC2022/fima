@@ -73,10 +73,10 @@ export async function POST(req: NextRequest) {
     }
     const months = Object.keys(monthly).sort();
     const ym = today.slice(0, 7);
-    const y0 = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 12, 1)).toISOString().slice(0, 7);   // 최근 12개월 = 이번 달 포함
+    const y0 = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 13, 1)).toISOString().slice(0, 7);   // 13개월 전 달(제외) → 최근 12개월 = 이번 달 포함
     const sumIf = (f: (m: string) => boolean, key: 'gross' | 'tax' | 'net') => Math.round(months.filter(f).reduce((s, m) => s + monthly[m][key], 0));
     const received = {
-      thisYearGross: sumIf(m => m.startsWith(today.slice(0, 4)), 'gross'),
+      thisYearGross: sumIf(m => m.startsWith(today.slice(0, 4)) && m <= ym, 'gross'),
       last12Gross: sumIf(m => m > y0 && m <= ym, 'gross'),
       last12Tax: sumIf(m => m > y0 && m <= ym, 'tax'),
       last12Net: sumIf(m => m > y0 && m <= ym, 'net'),
