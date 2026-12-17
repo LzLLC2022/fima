@@ -1,6 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OWNER_CONFIG } from '@/lib/config';
 import { sendTelegram, getOwnerTelegramSettings } from '@/lib/telegram';
+import { POST as alertsPOST } from '@/app/api/alerts/route';
+
+export const maxDuration = 60;
+
+/** 홈 '점검 필요'와 같은 규칙 결과를 리포트 머리에 붙인다(실패해도 리포트는 보냄) */
+async function checkSection(owner: string, baseUrl: string): Promise<{ text: string; count: number | null }> {
+  try {
+    const r = await alertsPOST(new NextRequest(new URL('/api/alerts', baseUrl), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner }),
+    }));
+    const d = await r.json();
+    if (!d?.success) return { text: '', count: null };
+    const list: any[] = d.alerts || [];
+    if (!list.length) return { text: '🔎 점검 필요 0건\n\n', count: 0 };
+    const icon: Record<string, string> = { red: '🔴', yellow: '🟡', green: '🟢', gray: '⚪' };
+    const cnt = (s: string) => list.filter(a => a.severity === s).length;
+    const head = `🔎 점검 필요 <b>${list.length}건</b> (🔴${cnt('red')} 🟡${cnt('yellow')} 🟢${cnt('green')} ⚪${cnt('gray')})`;
+    // 회색은 배당락만 보여주고(일일 리포트에 합치기로 한 항목) 나머지는 건수로만
+    const shown = list.filter(a => a.severity !== 'gray').slice(0, 5).concat(list.filter(a => a.rule === 'exDiv'));
+    const rest = list.length - shown.length;
+    const lines = shown.map(a => `${icon[a.severity] || '•'} ${esc(a.title)}`).join('\n');
+    return { text: `${head}\n${lines}${rest > 0 ? `\n… 외 ${rest}건은 홈에서 확인` : ''}\n\n`, count: list.length };
+  } catch { return { text: '', count: null }; }
+}
 
 /**
  * POST /api/holdings-report
@@ -73,8 +97,9 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    // /api/portfolio 호출 (self-fetch)
+    // /api/portfolio 호출 (self-fetch) · 점검 필요(동시에)
     let portfolio: any;
+    const checkPromise = checkSection(owner, baseUrl);
     try {
       const res = await fetch(`${baseUrl}/api/portfolio`, {
         method:  'POST',
@@ -137,9 +162,11 @@ export async function POST(req: NextRequest) {
     const totalPnl      = totalValue - totalPurchase;
     const totalPnlPct   = totalPurchase > 0 ? (totalPnl / totalPurchase * 100) : 0;
 
+    const check = await checkPromise;
     const header =
       `[보유종목 현황 (${esc(owner)}) — ${dateLabel}]\n` +
-      `📊 평가 <b>${fmtK(totalValue)} KRW</b> · 손익 <b>${fmtSigned(totalPnl)} KRW</b> (${fmtPct(totalPnlPct)})\n\n`;
+      `📊 평가 <b>${fmtK(totalValue)} KRW</b> · 손익 <b>${fmtSigned(totalPnl)} KRW</b> (${fmtPct(totalPnlPct)})\n\n` +
+      check.text;
 
     const text = header + lines.join('\n');
 
@@ -179,6 +206,7 @@ export async function POST(req: NextRequest) {
       items:      items.length,
       totalValue: Math.floor(totalValue),
       totalPnl:   Math.floor(totalPnl),
+      checkCount: check.count,
       sent:       tg.ok,
       tg:         tg.ok ? { status: tg.status } : tg,
     });

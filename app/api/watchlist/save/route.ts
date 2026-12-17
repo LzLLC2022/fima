@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheets, getSheetValues, appendRow, deleteRow } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
+import { updateFavoriteAttrs } from '@/lib/watchlist';
 
 const WATCHLIST_SHEET_NAME = 'Favorate';
 const WATCHLIST_HEADERS    = ['Group', 'Region', 'Ticker'];
@@ -11,14 +12,30 @@ const WATCHLIST_HEADERS    = ['Group', 'Region', 'Ticker'];
  *   owner,
  *   newItems?:      [{ group, region, ticker }]
  *   deleteTickers?: [{ ticker, group? }]   ← group 지정 시 해당 그룹 항목만 삭제
+ *   updateItems?:   [{ ticker, group, buyPrice, memo }]  ← 매수 희망가·메모 (열 없으면 추가)
  * }
  */
 export async function POST(req: NextRequest) {
   try {
-    const { owner, newItems, deleteTickers } = await req.json().catch(() => ({}));
+    const { owner, newItems, deleteTickers, updateItems } = await req.json().catch(() => ({}));
     if (!owner) return NextResponse.json({ error: 'owner 필요' }, { status: 400 });
 
     const spreadsheetId = getOwnerSheetId(owner);
+
+    // ── 매수 희망가·메모 갱신만 하는 요청 ──
+    if (Array.isArray(updateItems) && updateItems.length > 0) {
+      const ups = [];
+      for (const u of updateItems.slice(0, 200)) {
+        const s = String(u?.buyPrice ?? '').replace(/,/g, '').trim();
+        const n = s === '' ? null : Number(s);
+        if (n !== null && (!Number.isFinite(n) || n <= 0)) {
+          return NextResponse.json({ error: '매수 희망가는 0보다 큰 숫자여야 합니다.' }, { status: 400 });
+        }
+        ups.push({ ticker: String(u?.ticker ?? ''), group: String(u?.group ?? ''), buyPrice: n, memo: String(u?.memo ?? '').trim().slice(0, 500) });
+      }
+      const updated = await updateFavoriteAttrs(spreadsheetId, ups);
+      return NextResponse.json({ message: '저장 완료', updated });
+    }
 
     // ── 시트 존재 확인 / 없으면 자동 생성 ──────────────────
     let data: any[][];

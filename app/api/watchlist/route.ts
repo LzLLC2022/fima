@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSheetValues } from '@/lib/sheets';
 import { getOwnerSheetId } from '@/lib/config';
 import { getStockInfo, get52WeekHighLow } from '@/lib/stock';
+import { parseFavorites } from '@/lib/watchlist';
 
 const WATCHLIST_SHEET_NAME = 'Favorate';
 
@@ -10,9 +11,9 @@ const WATCHLIST_SHEET_NAME = 'Favorate';
  * Body: { owner }
  *
  * Watchlist 시트 구조 (헤더):
- *   Group | Region | Ticker
+ *   Group | Region | Ticker | BuyPrice | Memo   (BuyPrice·Memo는 선택)
  *
- * 반환: { items: [{ group, region, ticker, name, price, changePct, currency, weekHigh52, weekLow52 }] }
+ * 반환: { items: [{ group, region, ticker, name, price, changePct, currency, weekHigh52, weekLow52, buyPrice, memo }] }
  */
 export async function POST(req: NextRequest) {
   try {
@@ -39,13 +40,8 @@ export async function POST(req: NextRequest) {
 
     if (tickerIdx === -1) return NextResponse.json({ error: 'Ticker 컬럼 없음' }, { status: 400 });
 
-    const rawItems = rows
-      .map((r: any[]) => ({
-        group:  groupIdx  !== -1 ? String(r[groupIdx]  ?? '').trim() : '',
-        region: regionIdx !== -1 ? String(r[regionIdx] ?? '').trim() : '',
-        ticker: String(r[tickerIdx] ?? '').trim().toUpperCase(),
-      }))
-      .filter((it: any) => it.ticker);
+    void rows; void groupIdx; void regionIdx;
+    const rawItems = parseFavorites(data);
 
     if (rawItems.length === 0) return NextResponse.json({ items: [] });
 
@@ -69,6 +65,8 @@ export async function POST(req: NextRequest) {
         currency:   info?.currency   || (it.region === 'USA' ? 'USD' : 'KRW'),
         weekHigh52: hl?.high || 0,
         weekLow52:  hl?.low  || 0,
+        buyPrice:   it.buyPrice,
+        memo:       it.memo,
       };
     });
 

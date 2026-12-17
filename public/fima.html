@@ -1089,6 +1089,27 @@
 <body>
 
 <!-- ===================== 정보 변경 모달 ===================== -->
+<!-- ===================== 관심종목 매수 희망가·메모 편집 ===================== -->
+<div id="wlEditBackdrop" class="pin-modal-backdrop" onclick="if(event.target===this)closeWlEdit()">
+  <div class="pin-modal">
+    <h3>⭐ <span id="wlEditTitle"></span></h3>
+    <div id="wlEditPrice" style="font-size:0.8rem;color:#718096;margin:-10px 0 14px;"></div>
+    <div class="pin-field">
+      <label>매수 희망가 <span style="font-weight:400;color:#a0aec0;font-size:0.85em;">(현재가가 이 값 이하가 되면 홈·텔레그램 알림, 비우면 끔)</span></label>
+      <input type="text" id="wlEditBuy" inputmode="decimal" placeholder="예: 50000" onkeydown="if(event.key==='Enter')saveWlEdit()" />
+    </div>
+    <div class="pin-field">
+      <label>메모 <span style="font-weight:400;color:#a0aec0;font-size:0.85em;">(관심 이유)</span></label>
+      <input type="text" id="wlEditMemo" maxlength="500" onkeydown="if(event.key==='Enter')saveWlEdit()" />
+    </div>
+    <p id="wlEditMsg" class="pin-error"></p>
+    <div class="pin-btns">
+      <button class="pin-btn-cancel" onclick="closeWlEdit()">닫기</button>
+      <button class="pin-btn-ok" id="wlEditOk" onclick="saveWlEdit()">저장</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== 자산군 분류 모달 (Holdings 시트) ===================== -->
 <div id="holdModalBackdrop" class="pin-modal-backdrop" onclick="if(event.target===this)closeHoldingsModal()">
   <div class="pin-modal" id="holdModal" style="width:960px;">
@@ -7677,6 +7698,51 @@
     });
   }
 
+  // ── 관심종목 매수 희망가·메모 (2단계) ─────────────────────
+  function wlEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function wlBuyCell(it, isKRW, tkSafe, grpSafe) {
+    var edit = 'onclick="event.stopPropagation();openWlEdit(\'' + tkSafe + '\',\'' + grpSafe + '\')" style="cursor:pointer;" title="매수 희망가·메모 편집"';
+    if (!it.buyPrice) return '<span ' + edit + '><span style="color:#cbd5e0;font-size:0.85em;">＋ 설정</span></span>';
+    var v = isKRW ? Number(it.buyPrice).toLocaleString('ko-KR', { maximumFractionDigits: 0 }) : Number(it.buyPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var hit = it.price > 0 && it.price <= it.buyPrice;
+    var gap = it.price > 0 ? (it.price / it.buyPrice - 1) * 100 : null;
+    return '<span ' + edit + '>' + (hit ? '<span style="background:#f0fff4;color:#2f855a;font-weight:700;font-size:0.75em;padding:1px 6px;border-radius:8px;margin-right:4px;">도달</span>' : '')
+      + '<span style="font-weight:600;color:#2d3748;">' + v + '</span>'
+      + (gap !== null && !hit ? '<div style="font-size:0.72em;color:#a0aec0;">현재가 +' + gap.toFixed(1) + '%</div>' : '') + '</span>';
+  }
+  function openWlEdit(ticker, group) {
+    var it = wlItems.filter(function(x) { return x.ticker === ticker && (x.group || '') === group; })[0];
+    if (!it) return;
+    window._wlEditing = { ticker: ticker, group: group };
+    document.getElementById('wlEditTitle').textContent = (it.name || ticker) + ' (' + ticker + ')';
+    document.getElementById('wlEditPrice').textContent = it.price > 0 ? '현재가 ' + Number(it.price).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + ' ' + (it.currency || '') : '';
+    document.getElementById('wlEditBuy').value = it.buyPrice || '';
+    document.getElementById('wlEditMemo').value = it.memo || '';
+    document.getElementById('wlEditMsg').textContent = '';
+    document.getElementById('wlEditBackdrop').classList.add('open');
+    setTimeout(function() { document.getElementById('wlEditBuy').focus(); }, 60);
+  }
+  function closeWlEdit() { document.getElementById('wlEditBackdrop').classList.remove('open'); }
+  function saveWlEdit() {
+    var e = window._wlEditing; if (!e) return;
+    var msg = document.getElementById('wlEditMsg'), btn = document.getElementById('wlEditOk');
+    var buy = document.getElementById('wlEditBuy').value.replace(/,/g, '').trim();
+    if (buy !== '' && !(Number(buy) > 0)) { msg.style.color = '#e53e3e'; msg.textContent = '매수 희망가는 0보다 큰 숫자로 입력해 주세요.'; return; }
+    var memo = document.getElementById('wlEditMemo').value.trim();
+    btn.disabled = true; btn.textContent = '저장 중...';
+    fetch('/api/watchlist/save', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ owner: currentOwner, updateItems: [{ ticker: e.ticker, group: e.group, buyPrice: buy, memo: memo }] }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        btn.disabled = false; btn.textContent = '저장';
+        if (d.error) { msg.style.color = '#e53e3e'; msg.textContent = d.error; return; }
+        wlItems.forEach(function(x) { if (x.ticker === e.ticker && (x.group || '') === e.group) { x.buyPrice = buy === '' ? null : Number(buy); x.memo = memo; } });
+        renderWatchlist(); closeWlEdit();
+        if (window.FIMA_FLAGS && FIMA_FLAGS.v2) { homeData = null; homeKey = ''; }
+      })
+      .catch(function(err) { btn.disabled = false; btn.textContent = '저장'; msg.style.color = '#e53e3e'; msg.textContent = err.message; });
+  }
+
   function renderWatchlist() {
     var container = document.getElementById('wlContent');
     if (!container) return;
@@ -7726,6 +7792,7 @@
         '<th style="padding:7px 8px;text-align:center;white-space:nowrap;">지역</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;">현재가</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;">등락률</th>' +
+        '<th style="padding:7px 10px;text-align:right;white-space:nowrap;" title="현재가가 이 값 이하로 내려오면 홈과 텔레그램으로 알려 줍니다">매수 희망가</th>' +
         '<th style="padding:7px 10px;text-align:center;white-space:nowrap;color:#a0aec0;font-weight:400;min-width:150px;">52주 차트</th>' +
         '</tr></thead><tbody>';
 
@@ -7766,6 +7833,7 @@
               '<div style="cursor:pointer;" onclick="showStockDetail(\'' + tkSafe + '\',event,\'\')">' +
                 '<span style="color:#7c6ce0;text-decoration:underline dotted;font-weight:500;">' + (it.name || it.ticker) + '</span>' +
                 '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">' + it.ticker + '</div>' +
+                (it.memo ? '<div style="font-size:0.75em;color:#718096;margin-top:2px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + wlEsc(it.memo) + '">📝 ' + wlEsc(it.memo) + '</div>' : '') +
               '</div>' +
               '<button onclick="event.stopPropagation();wlDeleteItem(\'' + tkSafe + '\',\'' + grpSafe + '\')" ' +
                 'title="관심종목 삭제" style="background:none;border:none;cursor:pointer;color:#fc8181;font-size:1em;padding:0 2px;line-height:1;flex-shrink:0;opacity:0.65;">🗑</button>' +
@@ -7776,6 +7844,7 @@
           '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + priceStr + '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + changeStr + '</td>' +
+          '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + wlBuyCell(it, isKRW, tkSafe, grpSafe) + '</td>' +
           '<td class="wl-sparkline" data-ticker="' + it.ticker + '" data-iskrw="' + (isKRW ? '1' : '0') + '" ' +
               'style="padding:6px 8px;text-align:center;min-width:150px;">' +
             '<div class="wl-hl-text" style="font-size:0.8em;margin-bottom:2px;">' + hlStr + '</div>' +
@@ -9169,6 +9238,7 @@
         '<th style="padding:7px 8px;text-align:center;white-space:nowrap;">지역</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;">현재가</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;">등락률</th>' +
+        '<th style="padding:7px 10px;text-align:right;white-space:nowrap;" title="현재가가 이 값 이하로 내려오면 홈과 텔레그램으로 알려 줍니다">매수 희망가</th>' +
         '<th style="padding:7px 10px;text-align:center;white-space:nowrap;color:#a0aec0;font-weight:400;min-width:150px;">52주 차트</th>' +
         '</tr></thead><tbody>';
 
@@ -9209,6 +9279,7 @@
               '<div style="cursor:pointer;" onclick="showStockDetail(\'' + tkSafe + '\',event,\'\')">' +
                 '<span style="color:#7c6ce0;text-decoration:underline dotted;font-weight:500;">' + (it.name || it.ticker) + '</span>' +
                 '<div style="font-size:0.78em;color:#a0aec0;margin-top:1px;">' + it.ticker + '</div>' +
+                (it.memo ? '<div style="font-size:0.75em;color:#718096;margin-top:2px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + wlEsc(it.memo) + '">📝 ' + wlEsc(it.memo) + '</div>' : '') +
               '</div>' +
               '<button onclick="event.stopPropagation();wlDeleteItem(\'' + tkSafe + '\',\'' + grpSafe + '\')" ' +
                 'title="관심종목 삭제" style="background:none;border:none;cursor:pointer;color:#fc8181;font-size:1em;padding:0 2px;line-height:1;flex-shrink:0;opacity:0.65;">🗑</button>' +
@@ -9219,6 +9290,7 @@
           '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + priceStr + '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + changeStr + '</td>' +
+          '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + wlBuyCell(it, isKRW, tkSafe, grpSafe) + '</td>' +
           '<td class="wl-sparkline" data-ticker="' + it.ticker + '" data-iskrw="' + (isKRW ? '1' : '0') + '" ' +
               'style="padding:6px 8px;text-align:center;min-width:150px;">' +
             '<div class="wl-hl-text" style="font-size:0.8em;margin-bottom:2px;">' + hlStr + '</div>' +

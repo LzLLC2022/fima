@@ -15,7 +15,10 @@ import { getOwnerSheetId } from '@/lib/config';
 import { getSheetValues } from '@/lib/sheets';
 import { readAlertSettings } from '@/lib/alertSettings';
 import { ASSET_CLASSES } from '@/lib/assetClass';
-import { AlertItem, PfItem, Quote, RebalTarget, dayChange, evaluateAlerts } from '@/lib/alerts';
+import { AlertItem, ExDivInfo, FavQuote, PfItem, Quote, RebalTarget, dayChange, evaluateAlerts } from '@/lib/alerts';
+import { buyPriceByTicker, readFavorites } from '@/lib/watchlist';
+import { businessDaysBetween, estimateNextExDiv } from '@/lib/exDividend';
+import { yahooBarDate } from '@/lib/yahooDate';
 import { FX_TICKERS, mapLimit } from '@/lib/performance';
 import { POST as portfolioPOST } from '@/app/api/portfolio/route';
 
@@ -39,15 +42,34 @@ async function fetchQuote(symbol: string): Promise<Quote | null> {
       prev: Number(m.chartPreviousClose || m.previousClose || 0),
       high52: Number(m.fiftyTwoWeekHigh || 0),
       low52: Number(m.fiftyTwoWeekLow || 0),
+      name: String(m.shortName || m.longName || ''),
     };
   } catch { return null; }
 }
 
-async function quoteForTicker(t: string): Promise<Quote | null> {
+/** 시세와 함께, 시세가 나온 Yahoo 심볼(.KS/.KQ)을 돌려준다 */
+async function quoteForTicker(t: string): Promise<{ q: Quote; symbol: string } | null> {
   if (isBondISIN(t)) return null;
-  if (isKoreanCode(t)) return (await fetchQuote(`${t}.KS`)) || (await fetchQuote(`${t}.KQ`));
-  return fetchQuote(t);
+  const cands = isKoreanCode(t) ? [`${t}.KS`, `${t}.KQ`] : [t];
+  for (const s of cands) { const q = await fetchQuote(s); if (q) return { q, symbol: s }; }
+  return null;
 }
+
+/** 최근 2년 배당락일(거래소 현지 날짜) */
+async function fetchDivDates(symbol: string): Promise<string[]> {
+  try {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=2y&events=div`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const r = (await res.json())?.chart?.result?.[0];
+    const off = Number(r?.meta?.gmtoffset) || 0;
+    return Object.values((r?.events?.dividends || {}) as Record<string, { date: number }>).map(d => yahooBarDate(d.date, off));
+  } catch { return []; }
+}
+
+const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 async function readRebalTargets(spreadsheetId: string): Promise<RebalTarget[]> {
   let data: any[][] = [];
@@ -78,10 +100,11 @@ export async function POST(req: NextRequest) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ owner: body.owner, accountOwner: body.accountOwner || undefined }),
     });
-    const [pfRes, settings, rebal] = await Promise.all([
+    const [pfRes, settings, rebal, favs] = await Promise.all([
       portfolioPOST(pfReq).then(r => r.json()),
       readAlertSettings(spreadsheetId),
       readRebalTargets(spreadsheetId),
+      readFavorites(spreadsheetId),
     ]);
     if (!pfRes?.success) return NextResponse.json({ success: false, error: pfRes?.error || '현황 조회 실패' }, { status: 500 });
 
@@ -91,13 +114,28 @@ export async function POST(req: NextRequest) {
     // 시세(전일종가·52주) — 티커·통화별 1회
     const tickers = Array.from(new Set(items.map(i => String(i.ticker).toUpperCase().replace(/\.(KS|KQ)$/, ''))));
     const quotes: Record<string, Quote> = {};
-    await mapLimit(tickers, 8, async t => { const q = await quoteForTicker(t); if (q) quotes[t] = q; });
+    const symbols: Record<string, string> = {};
+    await mapLimit(tickers, 8, async t => { const r = await quoteForTicker(t); if (r) { quotes[t] = r.q; symbols[t] = r.symbol; } });
+
+    // 배당락 예상(보유 종목) · 관심종목 매수 희망가
+    const today = kstToday();
+    const exDivs: Record<string, ExDivInfo> = {};
+    await mapLimit(Object.keys(symbols), 8, async t => {
+      const est = estimateNextExDiv(await fetchDivDates(symbols[t]), today);
+      if (est) exDivs[t] = { date: est.date, intervalDays: est.intervalDays, businessDays: businessDaysBetween(today, est.date) };
+    });
+    const favQuotes: FavQuote[] = [];
+    await mapLimit(Array.from(buyPriceByTicker(favs).entries()), 8, async ([t, f]) => {
+      const q = quotes[t] || (await quoteForTicker(t))?.q;
+      if (q) favQuotes.push({ ticker: t, name: items.find(i => i.ticker.toUpperCase() === t)?.name || q.name || t, region: f.region, price: q.price, buyPrice: f.buyPrice });
+    });
     const currencies = Array.from(new Set([...items.map(i => i.currency), ...cash.map(c => c.currency)].filter(c => c && c !== 'KRW')));
     const fx: Record<string, Quote> = {};
     await mapLimit(currencies, 4, async c => { const s = FX_TICKERS[c]; if (!s) return; const q = await fetchQuote(s); if (q) fx[c] = q; });
 
     const alerts: AlertItem[] = evaluateAlerts({
       totalKRW: pfRes.totalKRW, totalCashKRW: pfRes.totalCashKRW, items, settings, rebalTargets: rebal, quotes,
+      favorites: favQuotes, exDivs,
     });
     const dc = dayChange({ items, cash, quotes, fx });
 

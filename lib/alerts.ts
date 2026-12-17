@@ -12,6 +12,8 @@
  *   yellow 목표비중 이탈      Rebalancing 시트 지역별 목표 대비 ±5%p 밖(지역당 1건)
  *   yellow 배당보다 큰 하락   가격손실 > 누적배당, 그리고 총수익률 −10% 이하
  *   green  목표가 도달        현재가 ≥ Holdings.TargetPrice
+ *   green  매수 희망가 도달   관심종목 현재가 ≤ Favorate.BuyPrice
+ *   gray   배당락 임박        보유 종목 다음 배당락(예상)이 3영업일 이내
  *   gray   비정상 배당률      예상 연배당 / 평가액 > 50%
  *   gray   52주 저점 근접     52주 범위 하위 10% 이내
  * ============================================================
@@ -40,8 +42,10 @@ export type PfItem = {
   currentPrice: number; annualDivKRW?: number;
   targetPrice?: number | null; stopPrice?: number | null;
 };
-export type Quote = { price: number; prev: number; high52: number; low52: number };
+export type Quote = { price: number; prev: number; high52: number; low52: number; name?: string };
 export type RebalTarget = { region: string; ticker: string; name: string; targetPct: number };
+export type FavQuote = { ticker: string; name: string; region: string; price: number; buyPrice: number };
+export type ExDivInfo = { date: string; businessDays: number; intervalDays: number };
 
 const normT = (t: string) => String(t || '').trim().toUpperCase().replace(/\.(KS|KQ)$/, '');
 const pct1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
@@ -52,10 +56,20 @@ export function evaluateAlerts(input: {
   settings: AlertSettings;
   rebalTargets?: RebalTarget[];
   quotes?: Record<string, Quote>;
+  favorites?: FavQuote[];
+  exDivs?: Record<string, ExDivInfo>;
 }): AlertItem[] {
   const { totalKRW, totalCashKRW, items, settings } = input;
   const out: AlertItem[] = [];
-  if (!(totalKRW > 0)) return out;
+  // 8) 매수 희망가 도달(관심종목) — 보유 여부와 무관
+  (input.favorites || []).forEach(f => {
+    if (f.price > 0 && f.buyPrice > 0 && f.price <= f.buyPrice) {
+      const t = normT(f.ticker);
+      out.push({ id: `buy:${t}`, rule: 'buyPrice', label: '매수가', severity: 'green', ticker: t, target: 'watchlist', score: (f.buyPrice - f.price) / f.buyPrice * 100,
+        title: `${f.name || t} 매수 희망가 도달`, detail: `현재가 ${f.price.toLocaleString('ko-KR')} ≤ 희망가 ${f.buyPrice.toLocaleString('ko-KR')}` });
+    }
+  });
+  if (!(totalKRW > 0)) return out.sort((a, b) => (SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]) || (b.score - a.score));
 
   // 같은 티커가 여러 지역·계좌에 있으면 합쳐서 본다
   const byTicker = new Map<string, { name: string; mv: number; items: PfItem[] }>();
@@ -137,6 +151,13 @@ export function evaluateAlerts(input: {
       const y = annDiv / g.mv * 100;
       out.push({ id: `yield:${t}`, rule: 'yield', label: '배당률', severity: 'gray', ticker: t, target: 'overview', score: y,
         title: `${g.name} 배당률 ${pct1(y)}%`, detail: '50% 초과 — 원금이 배당으로 돌아오는 구조일 수 있습니다.' });
+    }
+
+    // 9) 배당락 임박(예상)
+    const ex = input.exDivs?.[t];
+    if (ex && ex.businessDays >= 1 && ex.businessDays <= 3) {
+      out.push({ id: `exdiv:${t}:${ex.date}`, rule: 'exDiv', label: '배당락', severity: 'gray', ticker: t, target: 'overview', score: 4 - ex.businessDays,
+        title: `${g.name} 배당락 예상 ${ex.date.slice(5).replace('-', '/')}`, detail: `${ex.businessDays}영업일 뒤 · 최근 배당 간격 ${ex.intervalDays}일로 추정` });
     }
 
     // 7) 52주 저점 근접

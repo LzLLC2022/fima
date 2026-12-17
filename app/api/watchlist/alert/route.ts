@@ -5,6 +5,7 @@ import { getStockInfo } from '@/lib/stock';
 import { sendTelegram, getOwnerTelegramSettings } from '@/lib/telegram';
 import { getOwnedPositions } from '@/lib/positions';
 import { readAlertState, writeAlertState } from '@/lib/alertState';
+import { buyPriceByTicker, parseFavorites } from '@/lib/watchlist';
 
 const WATCHLIST_SHEET_NAME = 'Favorate';
 const DEFAULT_THRESHOLD = 0.05;  // 5% (사용자가 시트에 임계값을 등록 안 한 경우 fallback)
@@ -70,8 +71,10 @@ export async function POST(req: NextRequest) {
 
     // Favorate 시트 (관심종목)
     let favItems: Array<{ ticker: string; region: string }> = [];
+    let buyMap = new Map<string, { buyPrice: number; region: string }>();
     try {
       const data = await getSheetValues(cfg.sheetId, WATCHLIST_SHEET_NAME);
+      buyMap = buyPriceByTicker(parseFavorites(data));
       if (data && data.length >= 2) {
         const headers   = data[0].map((h: any) => String(h ?? '').trim());
         const tickerIdx = headers.findIndex((h: string) => h === 'Ticker');
@@ -89,7 +92,7 @@ export async function POST(req: NextRequest) {
       }
     } catch { /* 시트 없으면 빈 목록 */ }
 
-    if (owned.length === 0 && favItems.length === 0) {
+    if (owned.length === 0 && favItems.length === 0 && buyMap.size === 0) {
       summary.push({ owner, ownedItems: 0, favItems: 0, alerts: 0 });
       continue;
     }
@@ -134,10 +137,27 @@ export async function POST(req: NextRequest) {
     //   장 마감 후 가격 변화가 없어 매시간 같은 변동률로 반복 알림되는 것을 방지한다.
     //   직전에 알림 대상이 아니었던 종목은 영향 없음(정상 알림).
     const prevState = await readAlertState(cfg.sheetId);
+
+    // ── 매수 희망가 도달(관심종목) — 상태가 바뀔 때만 1회 발송 ──
+    //   _AlertState에 'BUY:티커' → 희망가 로 기록. 가격이 다시 오르면 기록이 빠져, 다음 도달 때 또 알린다.
+    const infoByTicker = new Map<string, any>();
+    owned.forEach((p, i) => infoByTicker.set(p.ticker, ownedInfos[i]));
+    favItems.forEach((it, i) => infoByTicker.set(it.ticker, favInfos[i]));
+    const buyHits: { ticker: string; name: string; price: number; buyPrice: number; currency: string }[] = [];
+    for (const [t, b] of Array.from(buyMap.entries())) {
+      let info = infoByTicker.get(t);
+      if (info === undefined) info = await getStockInfo(t).catch(() => null);
+      const price = Number(info?.price) || 0;
+      if (price > 0 && price <= b.buyPrice) {
+        buyHits.push({ ticker: t, name: info?.name || t, price, buyPrice: b.buyPrice, currency: info?.currency || (b.region === 'USA' ? 'USD' : 'KRW') });
+      }
+    }
+    const buyToSend = buyHits.filter(h => prevState.get('BUY:' + h.ticker) !== h.buyPrice);
     const roundPct  = (p: number) => Math.round(p * 10000) / 10000;  // 표시 정밀도(소수 2자리 %) 기준
     // 이번 실행에서 임계값을 통과한 모든 종목의 현재 변동률 → 다음 실행 비교용 상태
     const newState = new Map<string, number>();
     [...ownedTriggered, ...favTriggered].forEach(it => newState.set(it.ticker, roundPct(it.pct)));
+    buyHits.forEach(h => newState.set('BUY:' + h.ticker, h.buyPrice));
     // 메시지 발송 여부와 무관하게 '이번에 임계값 통과한' 종목 기준으로 상태 저장
     // (이번·직전 모두 비어 있으면 쓸 필요 없음 → 불필요한 _AlertState 탭 생성 방지)
     if (newState.size > 0 || prevState.size > 0) {
@@ -148,6 +168,15 @@ export async function POST(req: NextRequest) {
       !prevState.has(it.ticker) || prevState.get(it.ticker) !== roundPct(it.pct);
     const ownedToSend = ownedTriggered.filter(isChanged);
     const favToSend   = favTriggered.filter(isChanged);
+
+    if (buyToSend.length > 0) {
+      const e = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const f2 = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+      const buyText = `[관심종목 매수 희망가 도달 (${e(owner)})]\n\n` + buyToSend.map(h =>
+        `🟢 ${e(h.ticker)} ${e(h.name)}\n<blockquote>현재가 <b>${f2(h.price)} ${e(h.currency)}</b> ≤ 희망가 ${f2(h.buyPrice)} ${e(h.currency)}</blockquote>`).join('\n');
+      const tgBuy = await sendTelegram(chatId, buyText, { parseMode: 'HTML' });
+      summary.push({ owner, buyAlerts: buyToSend.length, buySent: tgBuy.ok });
+    }
 
     if (ownedToSend.length === 0 && favToSend.length === 0) {
       summary.push({
