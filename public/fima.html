@@ -13939,7 +13939,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       + '</div>' : '';
     var mat = '';
     var tk = pfxEsc(r.ticker);
-    var trades = pfxState.tradeCache[t];
+    // 계좌: 계좌별 묶음이면 그 행의 계좌, 아니면 조회 조건의 계좌(없으면 전체)
+    var tAcct = r._account || (currentOvFilters && currentOvFilters.account) || '';
+    var trades = pfxState.tradeCache[t + '|' + tAcct];
     var tradeHtml = trades === undefined ? '<div class="sub">불러오는 중…</div>'
       : !trades.length ? '<div class="sub">매수·매도 기록 없음</div>'
       : '<table class="pfx-trades">' + trades.map(function(x) {
@@ -13948,7 +13950,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
             + '<td class="r">' + pfxQty(x.qty) + '주</td>'
             + '<td class="r" title="단가 × 수량">' + pfxFx(x.price, cur) + '<div class="sub">' + pfxFx(x.price * x.qty, cur) + (cur === 'KRW' ? '' : ' ' + pfxEsc(cur)) + '</div></td></tr>';
         }).join('') + '</table>';
-    if (trades === undefined) pfxLoadTrades(t);
+    if (trades === undefined) pfxLoadTrades(t, tAcct);
     return '<div class="pfx-dgrid">'
       + '<div class="pfx-dbox"><h4>보유</h4>'
       + '<div><span>매입단가 × 수량</span>' + pfxFx(r.avgPrice, cur) + ' × ' + pfxQty(r.quantity) + '주</div>'
@@ -14002,11 +14004,11 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     });
   }
 
-  function pfxLoadTrades(t) {
-    pfxState.tradeCache[t] = undefined;
-    if (pfxState['tl_' + t]) return;
-    pfxState['tl_' + t] = true;
-    fetch('/api/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner, ticker: t }) })
+  function pfxLoadTrades(t, acct) {
+    var ck = t + '|' + (acct || '');
+    if (pfxState['tl_' + ck]) return;
+    pfxState['tl_' + ck] = true;
+    fetch('/api/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner, account: acct || '', ticker: t }) })
       .then(function(r) { return r.json(); })
       .then(function(d) {
         var h = (d.headers || []).map(function(x) { return String(x).toLowerCase(); });
@@ -14014,10 +14016,10 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
         var list = (d.data || []).map(function(row) {
           return { date: String(row[ix('date')] || '').slice(0, 10), trade: String(row[ix('trade')] || '').trim().toLowerCase(), account: row[ix('account')] || '', qty: Number(String(row[ix('quantity')] || '').replace(/,/g, '')) || 0, price: Number(String(row[ix('price')] || '').replace(/,/g, '')) || 0 };
         }).filter(function(x) { return x.trade === 'buy' || x.trade === 'sell'; }).sort(function(a, b) { return b.date.localeCompare(a.date); }).slice(0, 5);
-        pfxState.tradeCache[t] = list;
+        pfxState.tradeCache[ck] = list;
       })
-      .catch(function() { pfxState.tradeCache[t] = []; })
-      .then(function() { pfxState['tl_' + t] = false; pfxRender(); });
+      .catch(function() { pfxState.tradeCache[ck] = []; })
+      .then(function() { pfxState['tl_' + ck] = false; pfxRender(); });
   }
 
   function pfxLoadExtras(items) {
