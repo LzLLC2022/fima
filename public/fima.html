@@ -14653,8 +14653,6 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   // ════════════════════════════════════════════════════════════
   var RBX_CLASSES = ['현금', '성장주', '지수', '인컴·커버드콜', '채권'];
   var RBX_COLORS = { '현금': '#a0aec0', '성장주': '#e53e3e', '지수': '#3182ce', '인컴·커버드콜': '#38a169', '채권': '#d69e2e' };
-  // 비용 가정(예상): 매매 수수료, 국내 주식 매도 거래세(ETF·채권 면제)
-  var RBX_FEE = { KRW: 0.00015, USD: 0.0025 }, RBX_SELL_TAX_KR = 0.002;
   var rbxState = { key: '', targets: null, stored: false, loading: false, extra: 0, ignoreBand: false, orders: [], seq: 0 };
 
   function rbxNorm(t) { return String(t || '').trim().toUpperCase().replace(/\.(KS|KQ)$/, ''); }
@@ -14801,30 +14799,25 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (!rbxState.ignoreBand && Math.abs(curPct - x.tgt) <= band) return;
       var d = Math.floor(A * x.tgt / 100 / price) - qty;
       if (d === 0) return;
-      var isEtf = (h && /etf|fund/.test(h.assetType)) || /KODEX|TIGER|ACE|SOL|RISE|KBSTAR|HANARO|PLUS|ARIRANG|KOSEF|TIMEFOLIO|ETF/i.test(x.name) || /^KR[A-Z0-9]{10}$/.test(x.key);
       orders.push({ side: d < 0 ? '매도' : '매수', account: account, ticker: x.ticker, name: x.name, qty: Math.abs(d), price: price, cls: x.cls,
-        curPct: curPct, tgtPct: x.tgt, avg: h ? h.avg : 0, isEtf: isEtf });
+        curPct: curPct, tgtPct: x.tgt, avg: h ? h.avg : 0 });
     });
-    var cost = function(o) {
-      var amt = o.qty * o.price, c = amt * (RBX_FEE[cur] || 0);
-      if (o.side === '매도' && !usd && !o.isEtf) c += amt * RBX_SELL_TAX_KR;
-      return c;
-    };
+    // 수수료·세금은 증권사·종목마다 달라 계산하지 않음
     var sells = orders.filter(function(o) { return o.side === '매도'; }), buys = orders.filter(function(o) { return o.side === '매수'; });
-    var sellNet = sells.reduce(function(s, o) { return s + o.qty * o.price - cost(o); }, 0);
+    var sellNet = sells.reduce(function(s, o) { return s + o.qty * o.price; }, 0);
     var budget = rd.cash + extra - cashTgtAmt + sellNet;   // 매수에 쓸 수 있는 돈 = 현금 목표를 넘는 현금 + 매도 대금
-    var buyTot = buys.reduce(function(s, o) { return s + o.qty * o.price + cost(o); }, 0);
+    var buyTot = buys.reduce(function(s, o) { return s + o.qty * o.price; }, 0);
     var scaled = false;
     if (buyTot > budget + 0.005 && buyTot > 0) {
       var f = Math.max(0, budget) / buyTot; scaled = true;   // 모자라면 매수 수량을 같은 비율로 줄임(정수 주)
       buys.forEach(function(o) { o.qty = Math.floor(o.qty * f); });
       buys = buys.filter(function(o) { return o.qty > 0; });
-      buyTot = buys.reduce(function(s, o) { return s + o.qty * o.price + cost(o); }, 0);
+      buyTot = buys.reduce(function(s, o) { return s + o.qty * o.price; }, 0);
     }
     var byAmt = function(a, b) { return b.qty * b.price - a.qty * a.price; };
     sells.sort(byAmt); buys.sort(byAmt);
     orders = sells.concat(buys);
-    orders.forEach(function(o) { o.amount = o.qty * o.price; o.cost = cost(o); o.gain = o.side === '매도' && o.avg > 0 ? o.qty * (o.price - o.avg) : null; });
+    orders.forEach(function(o) { o.amount = o.qty * o.price; o.gain = o.side === '매도' && o.avg > 0 ? o.qty * (o.price - o.avg) : null; });
     rbxState.orders = orders;
     var afterCash = rd.cash + extra + sellNet - buyTot;
     var deployable = rd.cash + extra - cashTgtAmt;
@@ -14837,30 +14830,28 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     if (!orders.length) {
       body = '<div class="pv2-loading">' + (tt.length ? '주문할 종목이 없습니다 — 모든 종목이 허용 밴드 안에 있습니다.' : '종목 목표가 없습니다. ② 종목 목표 표에서 종목과 목표비중을 넣으세요.') + '</div>';
     } else {
-      body = '<div style="overflow-x:auto;"><table class="pv2-tbl"><thead><tr><th class="l">구분</th><th class="l">계좌</th><th class="l">종목</th><th>수량</th><th>현재가</th><th>예상 금액 (' + cur + ')</th>' + (usd ? '<th>원화 환산</th>' : '') + '<th>예상 비용</th><th>매도 손익</th><th>비중 현재→목표</th></tr></thead><tbody>'
+      body = '<div style="overflow-x:auto;"><table class="pv2-tbl"><thead><tr><th class="l">구분</th><th class="l">계좌</th><th class="l">종목</th><th>수량</th><th>현재가</th><th>예상 금액 (' + cur + ')</th>' + (usd ? '<th>원화 환산</th>' : '') + '<th>매도 손익</th><th>비중 현재→목표</th></tr></thead><tbody>'
         + orders.map(function(o) {
           var sc = o.side === '매도' ? '#3182ce' : '#e53e3e';
           return '<tr><td class="l"><b style="color:' + sc + ';">' + o.side + '</b></td><td class="l">' + pfxEsc(o.account) + '</td>'
             + '<td class="l"><b>' + pfxEsc(o.name) + '</b> <small style="color:#a0aec0;">' + pfxEsc(o.ticker) + ' · ' + o.cls + '</small></td>'
             + '<td><b>' + o.qty.toLocaleString('ko-KR') + '주</b></td><td>' + (usd ? o.price.toFixed(2) : Math.round(o.price).toLocaleString('ko-KR')) + '</td>'
             + '<td><b>' + rbxFmt(o.amount) + '</b></td>' + (usd ? '<td style="color:#718096;">' + Math.round(o.amount * fx).toLocaleString('ko-KR') + '원</td>' : '')
-            + '<td style="color:#718096;">' + rbxFmt(o.cost) + '</td>'
             + '<td>' + (o.gain === null ? '<span style="color:#a0aec0;">-</span>' : '<span style="color:' + (o.gain >= 0 ? '#e53e3e' : '#3182ce') + ';">' + (o.gain >= 0 ? '+' : '') + rbxFmt(o.gain) + '</span>') + '</td>'
             + '<td style="color:#718096;">' + o.curPct.toFixed(1) + '% → ' + o.tgtPct.toFixed(1) + '%</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     var sellTot = sells.reduce(function(s, o) { return s + o.amount; }, 0), buyAmt = buys.reduce(function(s, o) { return s + o.amount; }, 0);
-    var costTot = orders.reduce(function(s, o) { return s + o.cost; }, 0);
     var sum = '<div class="pv2-tiles" style="margin-top:10px;">'
       + '<div class="pv2-tile"><span>매도 합계</span><b style="color:#3182ce;">' + rbxFmt(sellTot) + '</b><small>' + sells.length + '건</small></div>'
-      + '<div class="pv2-tile"><span>매수 합계</span><b style="color:#e53e3e;">' + rbxFmt(buyAmt) + '</b><small>' + buys.length + '건 · 비용 합계 ' + rbxFmt(costTot) + '</small></div>'
-      + '<div class="pv2-tile"><span>순매수 (비용 포함)</span><b>' + rbxFmt(netBuy) + '</b><small>투입 가능 ' + rbxFmt(deployable) + ' · 차이 ' + rbxFmt(deployable - netBuy) + '</small></div>'
+      + '<div class="pv2-tile"><span>매수 합계</span><b style="color:#e53e3e;">' + rbxFmt(buyAmt) + '</b><small>' + buys.length + '건</small></div>'
+      + '<div class="pv2-tile"><span>순매수</span><b>' + rbxFmt(netBuy) + '</b><small>투입 가능 ' + rbxFmt(deployable) + ' · 차이 ' + rbxFmt(deployable - netBuy) + '</small></div>'
       + '<div class="pv2-tile pv2-main"><span>주문 후 예상 현금</span><b>' + rbxFmt(afterCash) + '</b><small>현금 목표 ' + rbxFmt(cashTgtAmt) + (usd && fxNeed > 0.005 ? ' · <b style="color:#c05621;">필요 환전 ' + rbxFmt(fxNeed) + ' USD ≈ ' + Math.round(fxNeed * fx).toLocaleString('ko-KR') + '원</b>' : '') + '</small></div></div>';
     var notes = [];
     if (scaled) notes.push('⚠️ 현금 목표를 지키려고 매수 수량을 같은 비율로 줄였습니다(투입 가능 금액 + 매도 대금 안에서).');
     if (skipped) notes.push('종목 목표에 없는 보유 종목 ' + skipped + '개는 주문에서 뺐습니다(② 종목 목표에 넣으면 계산합니다).');
     if (!rbxState.ignoreBand) notes.push('현재 비중이 목표에서 자산군 허용 밴드(기본 ±5%p)를 넘는 종목만 주문합니다. 밴드 안 종목은 그대로 두므로 투입 가능 금액과 순매수에 차이가 남을 수 있습니다.');
-    notes.push('수량은 현재가 기준 정수 주. 예상 비용 = 수수료 ' + (usd ? '0.25%' : '0.015% + 국내 주식 매도 거래세 0.20%(ETF·채권 제외)') + ' 가정.' + (usd ? ' 해외 주식 매도 이익은 연 250만원을 넘는 부분에 22% 양도세가 붙습니다.' : '') + ' 실제 주문 전 확인하세요.');
+    notes.push('수량은 현재가 기준 정수 주이고, 수수료·세금은 빼지 않은 금액입니다. 실제 주문 전 확인하세요.');
     document.getElementById('rbxOrderBody').innerHTML = head + body + sum + '<div class="pv2-note">' + notes.join('<br>') + '</div>';
   }
 
@@ -14924,7 +14915,6 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       var r = { '순서': i + 1, '구분': o.side, '계좌': o.account, '종목명': o.name, '티커': o.ticker, '자산군': o.cls, '수량': o.qty, '현재가': r2(o.price) };
       r['예상금액(' + rbxCur() + ')'] = r2(o.amount);
       if (usd) r['원화환산'] = Math.round(o.amount * fx);
-      r['예상비용'] = r2(o.cost);
       r['매도손익'] = o.gain === null ? '' : r2(o.gain);
       r['현재비중(%)'] = Math.round(o.curPct * 10) / 10; r['목표비중(%)'] = Math.round(o.tgtPct * 100) / 100;
       return r;
