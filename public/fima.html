@@ -1028,6 +1028,18 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* ── 3단계: 8개 탭 한 줄 메뉴 ── */
+    #subtabs-v2 { display:none; overflow-x:auto; scrollbar-width:none; }
+    #subtabs-v2::-webkit-scrollbar { display:none; }
+    #subtabs-v2 .tab-btn { padding:12px 16px; white-space:nowrap; flex:none; }
+    body.fima-v2 #subtabs-v2 { display:flex; }
+    body.fima-v2 #subtabs-view, body.fima-v2 #subtabs-manage, body.fima-v2 #group-view-btn, body.fima-v2 #group-manage-btn { display:none !important; }
+    .home-market-line { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; background:#f8f9fb; border-radius:10px; padding:10px 14px; margin-bottom:20px; font-size:0.82rem; color:#4a5568; cursor:pointer; }
+    .home-market-line:hover { background:#f1effb; }
+    .home-market-line b { color:#2d3748; margin-right:4px; }
+    .v2-subbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+    .v2-subbar h2 { font-size:1rem; font-weight:700; color:#2d2747; margin:0; }
+    @media (max-width: 768px) { #subtabs-v2 .tab-btn { padding:10px 12px; font-size:0.84rem; } }
     /* ── 홈(2단계): KPI · 점검 필요 · 자산군 배분 ── */
     .home-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
     .home-card { background:#fff; border:1px solid #e5e1f5; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(45,39,71,0.05); min-width:0; }
@@ -1304,6 +1316,17 @@
       <button class="tab-btn"        id="subtab-rebalance"  onclick="switchTab('rebalance')">리밸런싱</button>
       <button class="tab-btn"        id="subtab-watchlist"  onclick="switchTab('watchlist')">관심종목</button>
     </div>
+    <!-- 3단계: 8개 탭 한 줄 (v2) -->
+    <div id="subtabs-v2">
+      <button class="tab-btn" data-v2tab="home"      onclick="switchTab('dashboard')">홈</button>
+      <button class="tab-btn" data-v2tab="portfolio" onclick="switchTab('overview')">포트폴리오</button>
+      <button class="tab-btn" data-v2tab="perf"      onclick="switchTab('portfolio')">성과</button>
+      <button class="tab-btn" data-v2tab="income"    onclick="switchTab('income')">배당·연금</button>
+      <button class="tab-btn" data-v2tab="rebalance" onclick="switchTab('rebalance')">리밸런싱</button>
+      <button class="tab-btn" data-v2tab="watchlist" onclick="switchTab('watchlist')">관심종목</button>
+      <button class="tab-btn" data-v2tab="market"    onclick="switchTab('market')">시장</button>
+      <button class="tab-btn" data-v2tab="trade"     onclick="switchTab('query')">거래</button>
+    </div>
     <!-- 2단계: 서브탭 (입력관리 그룹) -->
     <div id="subtabs-manage" style="display:none;">
       <button class="tab-btn active" id="subtab-input" onclick="switchTab('input')">거래 입력</button>
@@ -1311,6 +1334,12 @@
   </div>
 
   <div class="tab-wrapper">
+
+    <!-- ===================== 3단계(v2): 시장 · 배당·연금 탭 — 내용은 시작할 때 기존 블록을 옮겨 채움 ===================== -->
+    <div id="tab-market" class="tab-content"></div>
+    <div id="tab-income" class="tab-content">
+      <div id="incomeNote" style="font-size:0.78rem;color:#a0aec0;margin-bottom:10px;">배당 표는 성과 탭과 같은 조회 조건(계좌·기간)을 씁니다.</div>
+    </div>
 
     <!-- ===================== 현황 탭 ===================== -->
     <div id="tab-overview" class="tab-content">
@@ -3582,6 +3611,7 @@
   }
 
   function applyFimaFlags() {
+    if (FIMA_FLAGS.v2) applyV2Layout();
     if (FIMA_FLAGS.debug) {
       var dc = document.getElementById('pfDebugCard');
       if (dc) dc.classList.remove('hidden');
@@ -3705,7 +3735,7 @@
 
   // ---- 서브탭 전환 (2단계) ----
   function switchTab(tab) {
-    ['dashboard', 'overview', 'input', 'query', 'portfolio', 'rebalance', 'watchlist', 'lab'].forEach(function(id) {
+    ['dashboard', 'overview', 'input', 'query', 'portfolio', 'rebalance', 'watchlist', 'lab', 'market', 'income'].forEach(function(id) {
       var btn = document.getElementById('subtab-' + id);
       if (btn) btn.classList.toggle('active', id === tab);
       var content = document.getElementById('tab-' + id);
@@ -13494,6 +13524,133 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   }, 300);
 
 
+</script>
+<script>
+  // ════════════════════════════════════════════════════════════
+  // 3단계 메뉴 통합(v2): 8개 탭 한 줄. 기존 블록을 시작할 때 새 탭으로 옮긴다.
+  //   ?v2=0(기존 화면)에서는 아무것도 옮기지 않는다.
+  // ════════════════════════════════════════════════════════════
+  var V2_TAB_OF = { dashboard: 'home', overview: 'portfolio', portfolio: 'perf', income: 'income', rebalance: 'rebalance',
+                    watchlist: 'watchlist', market: 'market', query: 'trade', input: 'trade' };
+  var v2LayoutDone = false, v2TradeOpened = false, v2MarketLoaded = false;
+
+  function applyV2Layout() {
+    if (v2LayoutDone) return;
+    v2LayoutDone = true;
+    document.body.classList.add('fima-v2');
+    var dash = document.getElementById('tab-dashboard');
+    var market = document.getElementById('tab-market');
+    var income = document.getElementById('tab-income');
+
+    // 시장: 달러 익스포저·환율(내 자산과 연결) → 시장 지수 → 공포·탐욕 → 13F
+    var sections = Array.prototype.slice.call(dash.querySelectorAll(':scope > .market-index-section'));
+    var idx = sections.filter(function(el) { return el.querySelector('.index-card'); })[0];
+    var guru = sections.filter(function(el) { return el.querySelector('#guru-qtr-select'); })[0];
+    var usd = sections.filter(function(el) { return el !== idx && el !== guru; })[0];
+    var fg = dash.querySelector(':scope > .fear-greed-section');
+    [usd, idx, fg, guru].forEach(function(el) { if (el) market.appendChild(el); });
+    var usdModal = document.getElementById('usdExposureModal');
+    if (usdModal) market.appendChild(usdModal);
+
+    // 배당·연금: 연금 현황 + 리포트의 월별 배당·해외 배당소득세
+    ['lab-pension-section', 'pfDivCard', 'pfTaxCard'].forEach(function(id) {
+      var el = document.getElementById(id); if (el) income.appendChild(el);
+    });
+
+    // 홈: 시장 요약 한 줄(자산 현황 아래)
+    var line = document.createElement('div');
+    line.id = 'homeMarketLine'; line.className = 'home-market-line'; line.title = '시장 탭으로 이동';
+    line.onclick = function() { switchTab('market'); };
+    line.innerHTML = '<span style="color:#a0aec0;">시장</span> <span class="skel">KOSPI 0,000.00 +0.00%</span>';
+    var asset = dash.querySelector(':scope > .lab-asset-section');
+    if (asset && asset.nextSibling) dash.insertBefore(line, asset.nextSibling); else dash.appendChild(line);
+
+    // 거래: 조회 위에 '+ 거래 입력', 입력 위에 '← 거래 목록'
+    var q = document.getElementById('tab-query'), inp = document.getElementById('tab-input');
+    var qb = document.createElement('div'); qb.className = 'v2-subbar';
+    qb.innerHTML = '<h2>거래 기록</h2><button class="btn btn-primary" style="padding:7px 14px;" onclick="switchTab(\'input\')">＋ 거래 입력</button>';
+    q.insertBefore(qb, q.firstChild);
+    var ib = document.createElement('div'); ib.className = 'v2-subbar';
+    ib.innerHTML = '<h2>거래 입력</h2><button class="btn btn-reset-filter" style="padding:7px 14px;" onclick="switchTab(\'query\')">← 거래 목록</button>';
+    inp.insertBefore(ib, inp.firstChild);
+
+    loadHomeMarketLine();
+    v2Highlight('dashboard');
+  }
+
+  function v2Highlight(tab) {
+    var key = V2_TAB_OF[tab];
+    document.querySelectorAll('#subtabs-v2 .tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.v2tab === key); });
+  }
+
+  function loadHomeMarketLine() {
+    var el = document.getElementById('homeMarketLine'); if (!el) return;
+    var list = [['KOSPI', '^KS11'], ['S&P500', '^GSPC'], ['USD/KRW', 'KRW=X']];
+    var parts = list.map(function() { return null; }), fgText = null;
+    function draw() {
+      var html = '<span style="color:#a0aec0;">시장</span>';
+      list.forEach(function(x, i) {
+        var p = parts[i];
+        if (!p) { html += '<span class="skel">' + x[0] + ' 0,000.00</span>'; return; }
+        if (p.err) { html += '<span><b>' + x[0] + '</b>-</span>'; return; }
+        var c = p.pct > 0 ? '#c53030' : p.pct < 0 ? '#2b6cb0' : '#4a5568';
+        html += '<span><b>' + x[0] + '</b>' + p.price.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+          + ' <span style="color:' + c + ';">' + (p.pct > 0 ? '+' : '') + p.pct.toFixed(2) + '%</span></span>';
+      });
+      html += fgText === null ? '<span class="skel">공포·탐욕 00</span>' : '<span><b>공포·탐욕</b>' + fgText + '</span>';
+      html += '<span style="margin-left:auto;color:#7c6ce0;">시장 ›</span>';
+      el.innerHTML = html;
+    }
+    draw();
+    list.forEach(function(x, i) {
+      fetch('/api/market-index?ticker=' + encodeURIComponent(x[1])).then(function(r) { return r.json(); })
+        .then(function(d) { parts[i] = d && d.currentPrice ? { price: d.currentPrice, pct: d.changePercent || 0 } : { err: true }; draw(); })
+        .catch(function() { parts[i] = { err: true }; draw(); });
+    });
+    fetch('/api/fear-and-greed').then(function(r) { return r.json(); })
+      .then(function(d) {
+        var sc = d && d.fear_and_greed ? Math.round(d.fear_and_greed.score) : null;
+        var lab = sc === null ? '-' : sc < 25 ? '극단적 공포' : sc < 45 ? '공포' : sc <= 55 ? '중립' : sc <= 75 ? '탐욕' : '극단적 탐욕';
+        fgText = sc === null ? '-' : sc + ' ' + lab; draw();
+      })
+      .catch(function() { fgText = '-'; draw(); });
+  }
+
+  // 최종 switchTab 감싸기(기존 감싸기들 다음): v2 막대 강조와 새 탭 로딩
+  (function() {
+    var prev = window.switchTab;
+    window.switchTab = function(tab) {
+      prev(tab);
+      if (!(window.FIMA_FLAGS && FIMA_FLAGS.v2)) return;
+      v2Highlight(tab);
+      window.scrollTo(0, 0);
+      if (tab === 'market') {
+        if (typeof loadUsdKrwSection === 'function') loadUsdKrwSection();
+        if (!v2MarketLoaded) {
+          v2MarketLoaded = true;
+          if (typeof loadFearGreedData === 'function') loadFearGreedData();
+          if (typeof renderGuruTabs === 'function') renderGuruTabs();
+          if (typeof fetchGuruData === 'function') fetchGuruData();
+        }
+      }
+      if (tab === 'income') {
+        if (typeof loadLabPortfolioAnalysis === 'function') loadLabPortfolioAnalysis();
+        if (typeof updateLabPension === 'function') updateLabPension();
+        if (typeof loadPortfolioAnalysis === 'function') loadPortfolioAnalysis();
+      }
+      // 거래: 처음 열 때 최근 30일을 바로 조회
+      if (tab === 'query' && !v2TradeOpened) {
+        v2TradeOpened = true;
+        var s = document.getElementById('qStartDate'), e = document.getElementById('qEndDate');
+        if (s && !s.value) {
+          var d = new Date(), p = function(n) { return String(n).padStart(2, '0'); };
+          var key = function(x) { return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); };
+          e.value = key(d); d.setDate(d.getDate() - 30); s.value = key(d);
+          if (typeof runQuery === 'function') runQuery();
+        }
+      }
+    };
+  })();
 </script>
 </body>
 </html>
