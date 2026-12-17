@@ -141,7 +141,9 @@ export function evaluateAlerts(input: {
       const classCash = (input.classCashTargets || []).filter(c => c.account === ak && U(c.region) === region)[0];
       const tgtCash = cashRow ? cashRow.targetPct : classCash ? classCash.targetPct : settings.targetCashPct;
       const tgtSrc = cashRow ? '종목 목표 현금 행' : classCash ? '자산군 현금 목표' : '정보변경 현금 목표';
-      if (tgtCash !== null && tgtCash !== undefined) {
+      // 그 지역에 보유 종목도, 지역 현금 목표도 없으면(환전 대기 등 남은 현금) 현금 알림을 내지 않는다
+      if (!inRegion.length && !cashRow && !classCash) { /* skip */ }
+      else if (tgtCash !== null && tgtCash !== undefined) {
         const diff = cashPct - tgtCash;
         if (Math.abs(diff) > settings.cashBandPct) {
           out.push({ id: `cash:${idp}${region ? region + ':' : ''}${diff > 0 ? 'over' : 'under'}`, rule: 'cash', label: '현금', severity: 'yellow', target: 'rebalance',

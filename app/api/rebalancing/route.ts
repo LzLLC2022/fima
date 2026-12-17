@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ items });
+    return NextResponse.json({ items, source: items.length ? source : 'none' });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
