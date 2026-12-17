@@ -413,6 +413,13 @@ export async function POST(req: NextRequest) {
         marketValueFX: isKRW ? marketValueKRW : marketValueFX,
         pnlFX        : isKRW ? pnl            : pnlFX,
         divFX: p.divFX, divKRW: p.divKRW,
+        // 총수익 = 평가손익 + 누적배당(세전). 매도분 실현손익은 넣지 않음
+        totalReturnKRW: pnl + p.divKRW,
+        totalReturnFX : (isKRW ? pnl : pnlFX) + p.divFX,
+        totalReturnPct: isKRW
+          ? (purchaseAmtKRW > 0 ? (pnl + p.divKRW) / purchaseAmtKRW * 100 : 0)
+          : (purchaseAmtFX  > 0 ? (pnlFX + p.divFX) / purchaseAmtFX * 100 : 0),
+        contribution  : null as number | null, // 아래에서 전체 총수익 대비 비율로 채움
         // 예상 연배당 (주당 연배당 × 보유수량)
         annualDivFX : (annDivMap[p.ticker] || 0) * netQty,
         annualDivKRW: (annDivMap[p.ticker] || 0) * netQty * (isKRW ? 1 : resolveRate(p.region, p.lastRate || 1)),
@@ -431,6 +438,14 @@ export async function POST(req: NextRequest) {
     // 평가금액(KRW) 내림차순 정렬 (동일 시 종목코드 오름차순 — 리포트 탭과 동일)
     stocks.sort((a, b) => (b.marketValue - a.marketValue) || a.ticker.localeCompare(b.ticker));
     funds.sort((a, b)  => (b.marketValue - a.marketValue) || a.ticker.localeCompare(b.ticker));
+
+    // ── 기여도 = 종목 총수익 ÷ 전체(주식·ETF + 펀드·채권) 총수익 ──
+    // 전체 총수익이 매입금액의 0.5% 미만이면 비율이 과장되므로 null(금액만 표시)
+    const allItems         = [...stocks, ...funds];
+    const totalReturnKRW   = allItems.reduce((s, i) => s + i.totalReturnKRW, 0);
+    const totalPurchaseKRW = allItems.reduce((s, i) => s + i.purchaseAmt, 0);
+    const contribOk        = totalPurchaseKRW > 0 && Math.abs(totalReturnKRW) >= totalPurchaseKRW * 0.005;
+    allItems.forEach(i => { i.contribution = contribOk ? i.totalReturnKRW / totalReturnKRW * 100 : null; });
 
     // ── 현금 요약 ──
     // 지역별 현금 잔고를 원화로 환산한 목록을 만든다.
@@ -459,6 +474,8 @@ export async function POST(req: NextRequest) {
       totalKRW     : totalCashKRW + totalStockKRW + totalFundKRW,
       totalCashKRW, totalStockKRW, totalFundKRW,
       totalDividendKRW,
+      totalReturnKRW,     // 보유 종목 총수익(평가손익 + 누적배당)
+      totalPurchaseKRW,
     });
 
   } catch (e: any) {

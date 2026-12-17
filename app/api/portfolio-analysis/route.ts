@@ -22,6 +22,18 @@ function toYahooTicker(ticker: string, currency: string): string {
 async function fetchPeriodStartPrices(
   ticker: string
 ): Promise<{ ytd: number; mtd: number }> {
+  // 한국 종목은 .KS(코스피) → .KQ(코스닥) 순으로 시도 (코스닥 종목 YTD '-' 표시 문제)
+  if (/\.KS$/.test(ticker)) {
+    const ks = await fetchPeriodStartPricesOnce(ticker);
+    if (ks.ytd || ks.mtd) return ks;
+    return fetchPeriodStartPricesOnce(ticker.replace(/\.KS$/, '.KQ'));
+  }
+  return fetchPeriodStartPricesOnce(ticker);
+}
+
+async function fetchPeriodStartPricesOnce(
+  ticker: string
+): Promise<{ ytd: number; mtd: number }> {
   const now  = new Date();
   const ytdStartTs = new Date(now.getFullYear(), 0, 1).getTime() / 1000;
   const mtdStartTs = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
@@ -862,6 +874,17 @@ export async function POST(req: NextRequest) {
         : null;
       // 매입단가(avgPriceFX) 대비 기준평가가(ep) 수익률 계산 완료
 
+      // 기간 시작 시점에 보유하지 않았던 종목(연중·월중 신규 매수)은 매입단가 기준으로 계산
+      const heldAt = (mm: string) => {
+        const st = monthlyStates[mm];
+        if (!st) return null; // 분석 범위 밖 → 판단 불가
+        return (st.positions[t]?.qty || 0) > 0.0001;
+      };
+      const ytdFromBuy = heldAt(prevYearDec) === false && avgPriceFX > 0;
+      const mtdFromBuy = heldAt(prevMonth)   === false && avgPriceFX > 0;
+      const ytdBase    = ytdFromBuy ? avgPriceFX : ysp;
+      const mtdBase    = mtdFromBuy ? avgPriceFX : mpsp;
+
       return {
         ticker: t, name: p.name,
         currency: currencyMap[p.region] || 'KRW',
@@ -877,10 +900,13 @@ export async function POST(req: NextRequest) {
         pnlPct:         pnlPct,
         cumDividendKRW: cumDivByTicker[t] || 0,  // 이미 거래일별 floor 누적된 정수
         cumDividendFX:  cumDivFXByTicker[t] || 0,
-        annualReturnPct:  ysp  > 0 && ep > 0 ? (ep - ysp)  / ysp  * 100 : null,
-        monthlyReturnPct: mpsp > 0 && ep > 0 ? (ep - mpsp) / mpsp * 100 : null,
-        yearStartPrice:   ysp  > 0 ? ysp  : null,
-        monthStartPrice:  mpsp > 0 ? mpsp : null,
+        // 연중(월중) 처음 매수한 종목은 기초가 대신 평균 매입단가 기준
+        annualReturnPct:  ytdBase > 0 && ep > 0 ? (ep - ytdBase) / ytdBase * 100 : null,
+        monthlyReturnPct: mtdBase > 0 && ep > 0 ? (ep - mtdBase) / mtdBase * 100 : null,
+        ytdBasis:         ytdFromBuy ? 'buy' : 'yearStart',
+        mtdBasis:         mtdFromBuy ? 'buy' : 'monthStart',
+        yearStartPrice:   ytdBase > 0 ? ytdBase : null,
+        monthStartPrice:  mtdBase > 0 ? mtdBase : null,
       };
     }).filter(Boolean).sort((a, b) => ((b?.marketValueKRW || 0) - (a?.marketValueKRW || 0)) || String(a?.ticker || '').localeCompare(String(b?.ticker || '')));
 
