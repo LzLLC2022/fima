@@ -15,7 +15,7 @@
  */
 import { getSheets, getSheetValues, LEDGER_SHEET_NAME, MASTER_SHEET_NAME } from '@/lib/sheets';
 import {
-  DailyPoint, PriceSeries, FX_TICKERS, buildDailySeries, fetchTickerDaily, fetchYahooDaily,
+  BreakdownItem, DailyPoint, PriceSeries, FX_TICKERS, buildDailySeries, fetchTickerDaily, fetchYahooDaily,
   filterLedgerRows, kstToday, ledgerColumns, mapLimit, scanLedger,
 } from '@/lib/performance';
 
@@ -94,12 +94,12 @@ export function isFresh(s: StoredSeries | undefined): boolean {
  * Owner 원장을 읽어 여러 범위의 일별 평가액을 계산한다.
  * 시세는 Owner 원장 전체 종목 기준으로 한 번만 받아 범위마다 재사용한다.
  */
-export async function computeSeries(spreadsheetId: string, scopes: Scope[]): Promise<StoredSeries[]> {
+async function loadInputs(spreadsheetId: string) {
   const [ledger, master] = await Promise.all([
     getSheetValues(spreadsheetId, LEDGER_SHEET_NAME),
     getSheetValues(spreadsheetId, MASTER_SHEET_NAME).catch(() => [] as any[][]),
   ]);
-  if (!ledger || ledger.length < 2) return scopes.map(s => ({ key: scopeKey(s), computedAt: new Date().toISOString(), points: [], missingPrices: [] }));
+  if (!ledger || ledger.length < 2) return null;
 
   const cols = ledgerColumns(ledger[0]);
   const allRows = ledger.slice(1);
@@ -115,7 +115,7 @@ export async function computeSeries(spreadsheetId: string, scopes: Scope[]): Pro
   }
 
   const scan = scanLedger(allRows, cols);
-  if (!scan.firstDate) return scopes.map(s => ({ key: scopeKey(s), computedAt: new Date().toISOString(), points: [], missingPrices: [] }));
+  if (!scan.firstDate) return null;
 
   // 종목 시세(동시 6건 제한) + 외화 환율
   const tickers = Object.keys(scan.tickers);
@@ -131,13 +131,31 @@ export async function computeSeries(spreadsheetId: string, scopes: Scope[]): Pro
   const fx: Record<string, PriceSeries> = {};
   currencies.forEach((c, i) => { if (fxList[i]) fx[c] = fxList[i]!; });
 
+  return { cols, allRows, currencyMap, prices, fx, missing };
+}
+
+export async function computeSeries(spreadsheetId: string, scopes: Scope[]): Promise<StoredSeries[]> {
+  const inp = await loadInputs(spreadsheetId);
   const computedAt = new Date().toISOString();
+  if (!inp) return scopes.map(s => ({ key: scopeKey(s), computedAt, points: [], missingPrices: [] }));
+  const { cols, allRows, currencyMap, prices, fx, missing } = inp;
   return scopes.map(scope => {
     const rows = filterLedgerRows(allRows, cols, scope);
     const points = buildDailySeries({ rows, cols, currencyMap, prices, fx });
     const scopeTickers = new Set(Object.keys(scanLedger(rows, cols).tickers));
     return { key: scopeKey(scope), computedAt, points, missingPrices: missing.filter(t => scopeTickers.has(t)) };
   });
+}
+
+/** 지정 날짜의 평가 내역(숫자 대조용). 시세를 새로 받아 계산한다. */
+export async function computeBreakdown(spreadsheetId: string, scope: Scope, date: string) {
+  const inp = await loadInputs(spreadsheetId);
+  if (!inp) return { date, items: [] as BreakdownItem[], totalKRW: 0 };
+  const items: BreakdownItem[] = [];
+  const rows = filterLedgerRows(inp.allRows, inp.cols, scope);
+  const end = date < kstToday() ? date : kstToday();
+  const pts = buildDailySeries({ rows, cols: inp.cols, currencyMap: inp.currencyMap, prices: inp.prices, fx: inp.fx, endDate: end, breakdownDate: end, breakdownOut: items });
+  return { date: end, items, totalKRW: pts.length ? pts[pts.length - 1].value : 0 };
 }
 
 /** Ledger의 Account Owner 고유값 */

@@ -39,6 +39,11 @@ export interface LedgerCols {
 
 export type PriceSeries = Map<string, number>; // 'YYYY-MM-DD' → 종가
 
+export type BreakdownItem = {
+  key: string; kind: 'cash' | 'stock'; name: string; qty: number; price: number; rate: number;
+  valueKRW: number; source: string;
+};
+
 // ── 날짜 유틸 ───────────────────────────────────────────────────────
 export function dateKey(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -132,6 +137,8 @@ export function buildDailySeries(opts: {
   fx: Record<string, PriceSeries>;           // currency → 일별 환율 (KRW)
   endDate?: string;                          // 기본: KST 오늘
   todayPrices?: Record<string, number>;      // 마지막 날 현재가 덮어쓰기(선택)
+  breakdownDate?: string;                    // 이 날짜의 평가 내역을 breakdownOut에 담음(숫자 대조용)
+  breakdownOut?: BreakdownItem[];
 }): DailyPoint[] {
   const { cols, currencyMap, prices, fx } = opts;
   const txs = opts.rows.map(r => toTx(r, cols));
@@ -147,6 +154,7 @@ export function buildDailySeries(opts: {
   const qty: Record<string, number> = {};
   const lastTradePx: Record<string, number> = {};
   const tkRegion: Record<string, string> = {};
+  const tkName: Record<string, string> = {};
   const latestRate: Record<string, number> = {};
 
   const apply = (tx: Tx): number => {
@@ -179,6 +187,7 @@ export function buildDailySeries(opts: {
     const tk = tx.ticker;
     if (!tk || tx.asset.toLowerCase() === 'cash') return flow;
     tkRegion[tk] = region;
+    if (tx.name && !tkName[tk]) tkName[tk] = tx.name;
     if (!(tk in qty)) qty[tk] = 0;
     if (t === 'buy' || (t.startsWith('div') && t.includes('stock'))) {
       qty[tk] += q;
@@ -233,13 +242,20 @@ export function buildDailySeries(opts: {
 
     // 시세 커서는 매일 전진시켜야 하므로 보유 여부와 무관하게 호출
     let value = 0;
-    for (const region of Object.keys(cash)) value += cash[region] * rateOf(region, day);
+    const bd = opts.breakdownOut && day === opts.breakdownDate ? opts.breakdownOut : null;
+    for (const region of Object.keys(cash)) {
+      const r = rateOf(region, day);
+      value += cash[region] * r;
+      if (bd && Math.abs(cash[region]) > 0.001) bd.push({ key: 'CASH:' + region, kind: 'cash', name: region + ' 현금', qty: cash[region], price: 1, rate: r, valueKRW: cash[region] * r, source: '' });
+    }
     for (const tk of Object.keys(qty)) {
       const p = px(tk, day);
       if (qty[tk] <= 0.0000001) continue;
       let price = p > 0 ? p : (lastTradePx[tk] || 0);
       if (day === end && opts.todayPrices && opts.todayPrices[tk] > 0) price = opts.todayPrices[tk];
-      value += qty[tk] * price * rateOf(tkRegion[tk] || '', day);
+      const r = rateOf(tkRegion[tk] || '', day);
+      value += qty[tk] * price * r;
+      if (bd) bd.push({ key: tk, kind: 'stock', name: tkName[tk] || tk, qty: qty[tk], price, rate: r, valueKRW: qty[tk] * price * r, source: p > 0 ? '일봉' : '직전 거래 단가' });
     }
     out.push({ date: day, value: Math.round(value), flow });
   }

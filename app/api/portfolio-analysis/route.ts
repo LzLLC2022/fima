@@ -923,13 +923,20 @@ export async function POST(req: NextRequest) {
 
     // ── 월별 포트폴리오 가치 계산 ────────────────────────────────
     // 각 월말 state × 해당 월 역사적 가격 및 해당 월 역사적 환율
+    // ?debug=1 숫자 대조용: 지정 월의 월말 평가 내역(현금·종목별 수량·가격·환율)
+    const debugMonth = filters.debugMonth ? String(filters.debugMonth) : '';
+    let debugBreakdown: any = null;
+
     const monthly = analyzeMonths.map(mm => {
       const state = monthlyStates[mm];
       if (!state) return { month: mm, marketValueKRW: 0, netInvestmentKRW: 0, returnPct: 0 };
+      const bd: any[] | null = mm === debugMonth ? [] : null;
 
       let val = 0;
       Object.entries(state.cashFX).forEach(([region, amt]) => {
-        val += amt * resolveMonthlyRate(region, mm);
+        const r = resolveMonthlyRate(region, mm);
+        val += amt * r;
+        if (bd && Math.abs(amt) > 0.001) bd.push({ key: 'CASH:' + region, kind: 'cash', name: region + ' 현금', qty: amt, price: 1, rate: r, valueKRW: amt * r, source: '' });
       });
       Object.entries(state.positions).forEach(([t, p]) => {
         if (p.qty < 0.0001) return;
@@ -944,7 +951,12 @@ export async function POST(req: NextRequest) {
           price = currentPrice[t] || 0;
         }
         if (price > 0) val += price * p.qty * resolveMonthlyRate(p.region, mm);
+        if (bd) {
+          const src = priceMap[t]?.[mm] ? '월봉' : price > 0 ? (isKoreanBondISIN(t) ? '매입단가' : '현재가') : '가격 없음(제외)';
+          bd.push({ key: t, kind: 'stock', name: p.name || t, qty: p.qty, price, rate: resolveMonthlyRate(p.region, mm), valueKRW: price > 0 ? price * p.qty * resolveMonthlyRate(p.region, mm) : 0, source: src });
+        }
       });
+      if (bd) debugBreakdown = { month: mm, items: bd, totalKRW: val };
 
       const netInv = state.netDepositKRW;
       return {
@@ -1060,7 +1072,7 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ success: true, summary: { ...summary, ytd, mtd, daily }, monthly, indices, stocks, dividends, divDetail, tickerMonthlyDivKRW, basePnl, foreignTaxByYear, resultsByAccount });
+    return NextResponse.json({ success: true, debugBreakdown, summary: { ...summary, ytd, mtd, daily }, monthly, indices, stocks, dividends, divDetail, tickerMonthlyDivKRW, basePnl, foreignTaxByYear, resultsByAccount });
   } catch (e: any) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }

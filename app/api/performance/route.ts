@@ -24,7 +24,7 @@ import {
   BENCHMARKS, PriceSeries, fetchYahooDaily, periodMDD, periodTWR, periodXIRR,
   seriesReturn, standardPeriods, twrIndex,
 } from '@/lib/performance';
-import { StoredSeries, computeSeries, isFresh, readPerfStore, scopeKey, writePerfStore } from '@/lib/performanceStore';
+import { StoredSeries, computeBreakdown, computeSeries, isFresh, readPerfStore, scopeKey, writePerfStore } from '@/lib/performanceStore';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -35,6 +35,14 @@ export async function POST(req: NextRequest) {
     const spreadsheetId = getOwnerSheetId(body.owner);
     const scope = { accountOwner: String(body.accountOwner || ''), account: String(body.account || '') };
     const key = scopeKey(scope);
+
+    // ?debug=1 숫자 대조: 지정 월 말일의 평가 내역만 반환
+    if (body.breakdownMonth) {
+      const [y, m] = String(body.breakdownMonth).split('-').map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+      const breakdown = await computeBreakdown(spreadsheetId, scope, last);
+      return NextResponse.json({ success: true, breakdown });
+    }
 
     // ── 일별 평가액: 오늘 저장값이 있으면 사용, 없으면 계산 후 저장 ──
     const store: Record<string, StoredSeries> = await readPerfStore(spreadsheetId).catch(() => ({}));
