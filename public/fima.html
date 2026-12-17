@@ -2708,6 +2708,7 @@
             <label title="인출 시작 전까지 해마다 더 넣는 금액(지금 배당률로 배당이 늘어남)">연간 추가 납입 <input id="paContrib" type="text" inputmode="numeric" oninput="pensionAssumpChanged()"> 원</label>
             <label title="이 해부터 연금계좌 배당을 받아 씀. 그 전에는 배당을 재투자">인출 시작 <input id="paWithdraw" type="number" oninput="pensionAssumpChanged()"> 년</label>
             <label title="현재 가치로 환산할 때 쓰는 물가상승률">물가상승률 <input id="paInflation" type="number" step="0.5" oninput="pensionAssumpChanged()"> %</label>
+            <span id="paSaveNote" style="font-size:0.72rem;color:#a0aec0;"></span>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <h4 style="font-size: 0.85rem; font-weight: 700; color: #4a5568; margin: 0;">10개년 연도별 연금 수령 추정 (현재 연도부터 10년)</h4>
@@ -11626,10 +11627,80 @@
     }) || null;
   }
 
+  // ── 연금·배당 목표 설정: Master 시트에 저장(어느 기기에서나 같은 값) ─────────────
+  // window._pensionSrv[owner] = { loaded, settings(서버 값 또는 null) }
+  window._pensionSrv = window._pensionSrv || {};
+  function pensionOwnerKey() { return document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || ''); }
+  function pensionSrvLoad(owner, cb) {
+    var st = window._pensionSrv[owner] || (window._pensionSrv[owner] = { loaded: false, settings: null, cbs: [] });
+    if (st.loaded) { if (cb) cb(); return; }
+    if (cb) st.cbs.push(cb);
+    if (st.loading) return;
+    st.loading = true;
+    var done = function() { st.loaded = true; st.loading = false; var c = st.cbs; st.cbs = []; c.forEach(function(f) { try { f(); } catch (e) { console.warn(e); } }); };
+    fetch('/api/pension-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: owner }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (!d.success) throw new Error(d.error || '설정 조회 실패');
+        st.settings = d.settings;
+        // 처음 한 번: 이 브라우저에 저장돼 있던 값을 서버로 옮긴다
+        if (!d.stored) {
+          var legacy = pensionLegacyValues(owner);
+          if (legacy) return pensionSrvSave(owner, legacy).then(function() { pensionLegacyClear(owner); });
+        }
+      })
+      .catch(function(e) { console.warn('[pension-settings]', e.message); })
+      .then(done);
+  }
+  function pensionSrvSave(owner, values) {
+    return fetch('/api/pension-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: owner, action: 'save', values: values }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (!d.success) throw new Error(d.error || '저장 실패');
+        var st = window._pensionSrv[owner] || (window._pensionSrv[owner] = { loaded: true, cbs: [] });
+        st.settings = d.settings; st.loaded = true;
+        return d.settings;
+      });
+  }
+  function pensionLegacyValues(owner) {
+    var v = {}, any = false;
+    try {
+      var p = JSON.parse(localStorage.getItem('fimaPensionConfig_' + owner) || 'null');
+      if (p) {
+        var map = { npsStartYear: 'npsStartYear', npsStartMonth: 'npsStartMonth', npsMonthlyAmt: 'npsMonthlyAmt', npsInflationRate: 'npsInflationPct',
+          accTargetMonthlyAmt: 'pensionTargetMonthly', divGrowth: 'divGrowthPct', annualContrib: 'annualContrib', withdrawYear: 'withdrawYear', inflation: 'inflationPct' };
+        Object.keys(map).forEach(function(k) { if (Number(p[k])) { v[map[k]] = Number(p[k]); any = true; } });
+      }
+    } catch (e) {}
+    Object.keys(localStorage).forEach(function(k) {
+      if (k.indexOf('fimaDivTarget_' + owner + '|') === 0 && !v.divTargetMonthly && Number(localStorage.getItem(k))) { v.divTargetMonthly = Number(localStorage.getItem(k)); any = true; }
+    });
+    return any ? v : null;
+  }
+  function pensionLegacyClear(owner) {
+    localStorage.removeItem('fimaPensionConfig_' + owner);
+    Object.keys(localStorage).forEach(function(k) { if (k.indexOf('fimaDivTarget_' + owner + '|') === 0) localStorage.removeItem(k); });
+  }
+
   function getPensionConfig() {
-    var ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
-    var saved = localStorage.getItem('fimaPensionConfig_' + ownerKey);
+    var ownerKey = pensionOwnerKey();
     var curYear = new Date().getFullYear();
+    var srv = window._pensionSrv[ownerKey] && window._pensionSrv[ownerKey].settings;
+    if (srv) {
+      return {
+        npsStartYear: Number(srv.npsStartYear) || (curYear + 6),
+        npsStartMonth: Number(srv.npsStartMonth) || 1,
+        npsMonthlyAmt: Number(srv.npsMonthlyAmt) || 0,
+        npsInflationRate: Math.max(0, Number(srv.npsInflationPct) || 0),
+        accTargetMonthlyAmt: Number(srv.pensionTargetMonthly) || 0,
+        divGrowth: Number(srv.divGrowthPct) || 0,
+        annualContrib: Number(srv.annualContrib) || 0,
+        withdrawYear: Number(srv.withdrawYear) || 0,
+        inflation: Math.max(0, Number(srv.inflationPct) || 0)
+      };
+    }
+    // 서버 값을 받기 전(또는 받지 못했을 때)에는 이 브라우저에 남은 예전 값을 잠시 쓴다
+    var saved = localStorage.getItem('fimaPensionConfig_' + ownerKey);
     if (saved) {
       try {
         var parsed = JSON.parse(saved);
@@ -11715,19 +11786,14 @@
     var npsInflationRate = infEl ? Math.max(0, Math.min(20, parseFloat(infEl.value) || 0)) : 0;
     var accTargetMonthlyAmt = unformatNumber(document.getElementById('inpPensionAccTargetMonthly').value);
 
-    // 로드맵 가정값 등 모달에 없는 값은 유지
-    var prevRaw = {}; try { prevRaw = JSON.parse(localStorage.getItem('fimaPensionConfig_' + ownerKey) || '{}') || {}; } catch (e) {}
-    var data = {
-      divGrowth: prevRaw.divGrowth, annualContrib: prevRaw.annualContrib, withdrawYear: prevRaw.withdrawYear, inflation: prevRaw.inflation,
-      npsStartYear: npsStartYear,
-      npsStartMonth: npsStartMonth,
-      npsMonthlyAmt: npsMonthlyAmt,
-      npsInflationRate: npsInflationRate,
-      accTargetMonthlyAmt: accTargetMonthlyAmt
+    // 모달 항목만 Master 시트에 저장(로드맵 가정값은 그대로)
+    var values = {
+      npsStartYear: npsStartYear, npsStartMonth: npsStartMonth, npsMonthlyAmt: npsMonthlyAmt || null,
+      npsInflationPct: npsInflationRate || null, pensionTargetMonthly: accTargetMonthlyAmt || null
     };
-    localStorage.setItem('fimaPensionConfig_' + ownerKey, JSON.stringify(data));
-    closePensionModal();
-    updateLabPension();
+    pensionSrvSave(ownerKey, values)
+      .then(function() { closePensionModal(); updateLabPension(); })
+      .catch(function(e) { alert('연금 정보를 저장하지 못했습니다: ' + e.message); });
   }
 
   function formatPensionWon(val) {
@@ -11771,8 +11837,12 @@
 
     pensionSection.style.display = 'block';
 
-    var ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
+    var ownerKey = pensionOwnerKey();
     var cached = window._pensionDivCache[ownerKey];
+    // 설정(Master 시트)을 아직 안 받았으면 받은 뒤 다시 그림
+    if (ownerKey && !(window._pensionSrv[ownerKey] && window._pensionSrv[ownerKey].loaded)) {
+      pensionSrvLoad(ownerKey, function() { renderPensionTable(pensionAcc, window._pensionDivCache[ownerKey] || null); if (typeof incRender === 'function') incRender(); });
+    }
 
     // 즉시 렌더링 (캐시 데이터 또는 기본값)
     renderPensionTable(pensionAcc, cached || null);
@@ -11834,16 +11904,30 @@
     return out;
   }
 
+  var pensionAssumpTimer = null;
   function pensionAssumpChanged() {
-    var ownerKey = document.getElementById('navOwnerSelect') ? document.getElementById('navOwnerSelect').value : (window.currentOwner || '');
-    var raw = {}; try { raw = JSON.parse(localStorage.getItem('fimaPensionConfig_' + ownerKey) || '{}') || {}; } catch (e) {}
+    var ownerKey = pensionOwnerKey();
     var num = function(id) { return Number(String(document.getElementById(id).value || '').replace(/[^0-9.\-]/g, '')) || 0; };
-    raw.divGrowth = Math.max(-50, Math.min(50, num('paGrowth')));
-    raw.annualContrib = Math.max(0, Math.round(num('paContrib')));
-    var w = Math.round(num('paWithdraw')); raw.withdrawYear = w >= 1990 && w <= 2200 ? w : 0;
-    raw.inflation = Math.max(0, Math.min(30, num('paInflation')));
-    localStorage.setItem('fimaPensionConfig_' + ownerKey, JSON.stringify(raw));
+    var w = Math.round(num('paWithdraw'));
+    var values = {
+      divGrowthPct: Math.max(-50, Math.min(50, num('paGrowth'))) || null,
+      annualContrib: Math.max(0, Math.round(num('paContrib'))) || null,
+      withdrawYear: w >= 1990 && w <= 2200 ? w : null,
+      inflationPct: Math.max(0, Math.min(30, num('paInflation'))) || null
+    };
+    // 화면은 바로 다시 계산
+    var st = window._pensionSrv[ownerKey] || (window._pensionSrv[ownerKey] = { loaded: true, cbs: [] });
+    st.settings = Object.assign({}, st.settings || {}, values);
     renderPensionTable(window._pensionAccLast, window._pensionDivCache ? window._pensionDivCache[ownerKey] : null);
+    // 입력이 멈추면 Master 시트에 저장
+    clearTimeout(pensionAssumpTimer);
+    var note = document.getElementById('paSaveNote');
+    if (note) note.textContent = '저장 대기…';
+    pensionAssumpTimer = setTimeout(function() {
+      pensionSrvSave(ownerKey, values)
+        .then(function() { if (note) note.textContent = '✓ 저장됨'; })
+        .catch(function(e) { if (note) note.innerHTML = '<span style="color:#e53e3e;">저장 실패: ' + e.message + '</span>'; });
+    }, 900);
   }
 
   function renderPensionTable(pensionAcc, divData) {
@@ -14413,12 +14497,15 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   // ════════════════════════════════════════════════════════════
   var incState = { key: '', data: null, seq: 0 };
   function incWon(v) { return Math.round(v || 0).toLocaleString('ko-KR'); }
-  function incTargetKey() { return 'fimaDivTarget_' + (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || ''); }
-  function incGetTarget() { return Number(localStorage.getItem(incTargetKey()) || 0) || 0; }
+  function incGetTarget() {
+    var st = window._pensionSrv[pensionOwnerKey()];
+    return (st && st.settings && Number(st.settings.divTargetMonthly)) || 0;
+  }
 
   function incLoad(force) {
     var key = (currentOwner || '') + '|' + (currentAccountOwner || '') + '|' + (pfCurrentAccount || '');
     document.getElementById('incomeNote').textContent = '계좌: ' + (pfCurrentAccount || '전체') + ' — 계좌는 성과 탭의 조회 조건을 따릅니다. 금액은 모두 세전(세금 빼기 전) 기준입니다.';
+    pensionSrvLoad(pensionOwnerKey(), function() { incRender(); });
     if (!force && incState.key === key && incState.data) { incRender(); return; }
     incState.key = key; incState.data = null;
     var seq = ++incState.seq;
@@ -14437,8 +14524,11 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
 
   function incSetTarget(v) {
     var n = Math.round(Number(String(v).replace(/[^0-9.]/g, '')) || 0);
-    if (n > 0) localStorage.setItem(incTargetKey(), String(n)); else localStorage.removeItem(incTargetKey());
+    var owner = pensionOwnerKey();
+    var st = window._pensionSrv[owner] || (window._pensionSrv[owner] = { loaded: true, cbs: [] });
+    st.settings = Object.assign({}, st.settings || {}, { divTargetMonthly: n > 0 ? n : null });
     incRender();
+    pensionSrvSave(owner, { divTargetMonthly: n > 0 ? n : null }).catch(function(e) { alert('목표를 저장하지 못했습니다: ' + e.message); });
   }
 
   function incRender() {
