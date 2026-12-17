@@ -32,6 +32,7 @@ export type AlertItem = {
   detail?: string;
   ticker?: string;
   region?: string;
+  tickers?: string[];    // 목표비중 이탈 종목(포트폴리오 '목표비중 이탈' 필터용)
   target: 'overview' | 'rebalance' | 'watchlist' | 'dividend';
   score: number;         // 같은 심각도 안에서 정렬(클수록 위)
 };
@@ -117,6 +118,7 @@ export function evaluateAlerts(input: {
       if (!off.length) continue;
       const top = off.slice(0, 3).map(x => `${x.r.name || x.r.ticker} ${x.diff > 0 ? '+' : ''}${pct1(x.diff)}%p`).join(', ');
       out.push({ id: `drift:${region}`, rule: 'drift', label: '이탈', severity: 'yellow', region, target: 'rebalance', score: Math.abs(off[0].diff),
+        tickers: off.map(x => normT(x.r.ticker)),
         title: `${region} 목표비중 이탈 ${off.length}종목`, detail: `${top}${off.length > 3 ? ' 외' : ''} (허용 ±${settings.driftBandPct}%p)` });
     }
   }

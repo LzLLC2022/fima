@@ -18,58 +18,11 @@ import { ASSET_CLASSES } from '@/lib/assetClass';
 import { AlertItem, ExDivInfo, FavQuote, PfItem, Quote, RebalTarget, dayChange, evaluateAlerts } from '@/lib/alerts';
 import { buyPriceByTicker, readFavorites } from '@/lib/watchlist';
 import { businessDaysBetween, estimateNextExDiv } from '@/lib/exDividend';
-import { yahooBarDate } from '@/lib/yahooDate';
+import { fetchDivDates, fetchQuote, isBondISIN, kstToday, quoteForTicker } from '@/lib/quotes';
 import { FX_TICKERS, mapLimit } from '@/lib/performance';
 import { POST as portfolioPOST } from '@/app/api/portfolio/route';
 
 export const maxDuration = 60;
-
-const isBondISIN = (t: string) => /^KR[A-Z0-9]{10}$/.test(t);
-const isKoreanCode = (t: string) => /^[0-9][0-9A-Z]{5}$/.test(t);
-
-/** Yahoo 차트 메타 한 번으로 현재가·전일종가·52주 고저 */
-async function fetchQuote(symbol: string): Promise<Quote | null> {
-  try {
-    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const m = (await res.json())?.chart?.result?.[0]?.meta;
-    if (!m || !(m.regularMarketPrice > 0)) return null;
-    return {
-      price: Number(m.regularMarketPrice),
-      prev: Number(m.chartPreviousClose || m.previousClose || 0),
-      high52: Number(m.fiftyTwoWeekHigh || 0),
-      low52: Number(m.fiftyTwoWeekLow || 0),
-      name: String(m.shortName || m.longName || ''),
-    };
-  } catch { return null; }
-}
-
-/** 시세와 함께, 시세가 나온 Yahoo 심볼(.KS/.KQ)을 돌려준다 */
-async function quoteForTicker(t: string): Promise<{ q: Quote; symbol: string } | null> {
-  if (isBondISIN(t)) return null;
-  const cands = isKoreanCode(t) ? [`${t}.KS`, `${t}.KQ`] : [t];
-  for (const s of cands) { const q = await fetchQuote(s); if (q) return { q, symbol: s }; }
-  return null;
-}
-
-/** 최근 2년 배당락일(거래소 현지 날짜) */
-async function fetchDivDates(symbol: string): Promise<string[]> {
-  try {
-    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=2y&events=div`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!res.ok) return [];
-    const r = (await res.json())?.chart?.result?.[0];
-    const off = Number(r?.meta?.gmtoffset) || 0;
-    return Object.values((r?.events?.dividends || {}) as Record<string, { date: number }>).map(d => yahooBarDate(d.date, off));
-  } catch { return []; }
-}
-
-const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 async function readRebalTargets(spreadsheetId: string): Promise<RebalTarget[]> {
   let data: any[][] = [];

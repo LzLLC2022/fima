@@ -266,6 +266,7 @@ export async function POST(req: NextRequest) {
           buyQty: 0, splitAdj: 0, sellQty: 0,
           buyCostFX: 0, buyCostKRW: 0,
           divFX: 0, divKRW: 0, lastRate: 0,
+          firstBuyDate: '',   // 가장 이른 매수일(YYYY-MM-DD) — YTD 기준 판단용
         };
       }
       const p = posMap[ticker];
@@ -273,6 +274,14 @@ export async function POST(req: NextRequest) {
       if (rate > 0) p.lastRate = rate;
 
       if (t === 'buy') {
+        if (dateIdx >= 0) {
+          const raw = row[dateIdx];
+          const d = typeof raw === 'number' ? new Date((raw - 25569) * 86400 * 1000) : new Date(String(raw ?? ''));
+          if (!isNaN(d.getTime())) {
+            const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            if (!p.firstBuyDate || k < p.firstBuyDate) p.firstBuyDate = k;
+          }
+        }
         p.buyQty     += qty;
         p.buyCostFX  += price * qty;
         p.buyCostKRW += Math.floor(price * qty * effRate);  // 거래일별 환산 후 소수점 버림
@@ -407,7 +416,7 @@ export async function POST(req: NextRequest) {
 
       const purAmtFXForBond = isKRW ? purchaseAmtKRW : purchaseAmtFX;
       const item = {
-        ticker: p.ticker, name: displayName, currency, region: p.region,
+        ticker: p.ticker, name: displayName, currency, region: p.region, assetType: p.assetType, firstBuyDate: p.firstBuyDate || '',
         quantity: netQty, avgPrice: avgPriceFX,
         purchaseAmt  : purchaseAmtKRW, currentPrice: curPriceFX,
         marketValue  : marketValueKRW, pnl, pnlPct,

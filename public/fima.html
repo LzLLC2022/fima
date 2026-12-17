@@ -1028,6 +1028,45 @@
     .pin-modal .pin-error { color: #e53e3e; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-success { color: #38a169; font-size: 0.8rem; min-height: 18px; margin-bottom: 10px; }
     .pin-modal .pin-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    /* ── 3단계 묶음 H: 포트폴리오 통합 보유표 ── */
+    body.fima-v2 #tab-overview .total-asset-box, body.fima-v2 #ovStockCard, body.fima-v2 #ovFundCard { display:none !important; }
+    .pfx-summary { display:flex; flex-wrap:wrap; gap:8px 22px; padding:4px 2px 12px; border-bottom:1px solid #f0eef8; margin-bottom:10px; }
+    .pfx-summary div { display:flex; flex-direction:column; }
+    .pfx-summary span { font-size:0.72rem; color:#718096; font-weight:600; }
+    .pfx-summary b { font-size:1rem; color:#2d2747; }
+    .pfx-summary .pfx-hl b { font-size:1.15rem; }
+    .pfx-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; font-size:0.8rem; color:#4a5568; }
+    .pfx-toolbar select { width:auto !important; padding:4px 8px; border:1px solid #e5e1f5; border-radius:6px; font-size:0.8rem; font-family:inherit; }
+    #pfxFilters button { border:1px solid #e5e1f5; background:#fff; color:#4a5568; border-radius:14px; padding:3px 10px; font-size:0.76rem; cursor:pointer; font-family:inherit; }
+    #pfxFilters button.on { background:#7c6ce0; color:#fff; border-color:#7c6ce0; }
+    .pfx-table { width:100%; border-collapse:collapse; font-size:0.84rem; min-width:860px; }
+    .pfx-table th { background:#7c6ce0; color:#fff; font-weight:600; padding:7px 8px; text-align:right; white-space:nowrap; cursor:pointer; user-select:none; position:sticky; top:0; }
+    .pfx-table th.l, .pfx-table td.l { text-align:left; }
+    .pfx-table td { padding:7px 8px; text-align:right; border-bottom:1px solid #f3f1fa; vertical-align:top; white-space:nowrap; }
+    .pfx-table td .sub { font-size:0.74rem; color:#a0aec0; margin-top:1px; }
+    .pfx-row { cursor:pointer; } .pfx-row:hover { background:#faf9ff; } .pfx-row.open { background:#f5f3ff; }
+    .pfx-table td.l, .pfx-table th.l { position:sticky; left:0; z-index:1; }
+    .pfx-table th.l { z-index:2; background:#7c6ce0; }
+    .pfx-row td.l { background:#fff; } .pfx-row:hover td.l { background:#faf9ff; } .pfx-row.open td.l { background:#f5f3ff; }
+    @media (max-width: 600px) { .pfx-table td.l { max-width:150px; white-space:normal; box-shadow:2px 0 3px rgba(0,0,0,0.04); } }
+    .pfx-caret { color:#a0aec0; display:inline-block; width:14px; }
+    .pfx-tr { font-weight:700; }
+    .pfx-grp td { background:#f8f7fd; font-weight:700; color:#2d2747; border-top:2px solid #e5e1f5; }
+    .pfx-total td { background:#f0ecff; font-weight:700; color:#2d2747; }
+    .pfx-bar { height:3px; background:#edf2f7; border-radius:2px; margin-top:3px; } .pfx-bar div { height:3px; background:#a78bfa; border-radius:2px; }
+    .pfx-tag { font-size:0.7rem; background:#edf2f7; color:#4a5568; border-radius:4px; padding:0 5px; margin-left:4px; }
+    .pfx-empty { text-align:center !important; color:#a0aec0; padding:20px !important; }
+    .pfx-detail td { background:#fcfbff; white-space:normal; text-align:left; padding:10px 12px 14px; }
+    .pfx-dgrid { display:grid; grid-template-columns:repeat(4, minmax(170px, 1fr)); gap:10px; }
+    .pfx-dbox { background:#fff; border:1px solid #ede9fe; border-radius:8px; padding:8px 10px; font-size:0.78rem; }
+    .pfx-dbox h4 { margin:0 0 6px; font-size:0.78rem; color:#7c6ce0; display:flex; justify-content:space-between; }
+    .pfx-dbox > div { display:flex; justify-content:space-between; gap:8px; padding:2px 0; color:#2d3748; }
+    .pfx-dbox > div > span:first-child { color:#718096; flex:none; }
+    .pfx-52 { min-width:110px; } .pfx-52bar { position:relative; height:6px; background:linear-gradient(90deg,#bee3f8,#fed7d7); border-radius:3px; margin-top:5px; }
+    .pfx-52bar div { position:absolute; top:-3px; width:3px; height:12px; background:#2d2747; border-radius:2px; margin-left:-1px; }
+    .pfx-trades { width:100%; border-collapse:collapse; } .pfx-trades td { padding:2px 3px; border-bottom:1px dashed #f0eef8; font-size:0.74rem; } .pfx-trades td.r { text-align:right; }
+    @media (max-width: 900px) { .pfx-dgrid { grid-template-columns:1fr 1fr; } }
+    @media (max-width: 520px) { .pfx-dgrid { grid-template-columns:1fr; } }
     /* ── 3단계: 8개 탭 한 줄 메뉴 ── */
     #subtabs-v2 { display:none; overflow-x:auto; scrollbar-width:none; }
     #subtabs-v2::-webkit-scrollbar { display:none; }
@@ -1381,6 +1420,26 @@
 
       <div id="ovLoadingMsg" class="hidden" style="text-align:center; padding:32px; color:#718096; font-size:0.9rem;">
         ⏳ 현재가 조회 중... 종목 수에 따라 시간이 걸릴 수 있습니다.
+      </div>
+
+      <!-- 3단계: 통합 보유표 (v2) -->
+      <div class="card v2-only" id="pfxCard" style="margin-bottom:16px;">
+        <div id="pfxSummary" class="pfx-summary"><span class="skel" style="width:60%;height:34px;"></span></div>
+        <div class="pfx-toolbar">
+          <span>묶음</span>
+          <select id="pfxGroup" onchange="pfxSetGroup(this.value)">
+            <option value="region">지역</option><option value="account">계좌</option><option value="class">자산군</option><option value="tag">전략 태그</option><option value="none">없음</option>
+          </select>
+          <span id="pfxFilters" style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button data-f="loss" onclick="pfxSetFilter('loss')">손실 종목</button>
+            <button data-f="big" onclick="pfxSetFilter('big')">비중 10% 이상</button>
+            <button data-f="div" onclick="pfxSetFilter('div')">배당 종목</button>
+            <button data-f="drift" onclick="pfxSetFilter('drift')">목표비중 이탈</button>
+          </span>
+          <button class="home-link" style="margin-left:auto;" onclick="openHoldingsModal()">🏷 자산군 분류·메모</button>
+        </div>
+        <div id="pfxTable" style="overflow-x:auto;"><div class="pfx-empty">불러오는 중…</div></div>
+        <div style="font-size:0.72rem;color:#a0aec0;margin-top:6px;">총수익 = 가격 손익 + 누적배당(세전). 기여도 = 종목 총수익 ÷ 전체 총수익. YTD는 전년 마지막 종가 대비(올해 처음 산 종목은 평균 매입단가 대비). 행을 누르면 자세히 볼 수 있습니다.</div>
       </div>
 
       <!-- 전체 자산 총액 -->
@@ -13556,6 +13615,11 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     // 모두 보이도록, 탭을 열 때 그 탭으로 옮긴다(v2PlaceDivCards).
     var pen = document.getElementById('lab-pension-section'); if (pen) income.appendChild(pen);
 
+    // 포트폴리오: 조회 조건은 접어 두고, 현금 카드는 통합 보유표 아래로
+    var ovf = document.getElementById('ovFilterCard'); if (ovf && !ovf.classList.contains('collapsed')) toggleCardCollapse('ovFilterCard');
+    var cashCard = document.getElementById('ovCashCard'), pfxCard = document.getElementById('pfxCard');
+    if (cashCard && pfxCard) pfxCard.parentNode.insertBefore(cashCard, pfxCard.nextSibling);
+
     // 홈: 시장 요약 한 줄(자산 현황 아래)
     var line = document.createElement('div');
     line.id = 'homeMarketLine'; line.className = 'home-market-line'; line.title = '시장 탭으로 이동';
@@ -13627,6 +13691,288 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       })
       .catch(function() { fgText = '-'; draw(); });
   }
+
+  // ════════════════════════════════════════════════════════════
+  // 3단계 묶음 H: 포트폴리오 통합 보유표 (v2)
+  //   현황(가격 손익)과 리포트(총수익·기여도)를 한 표로. 묶음·정렬·필터·행 펼침.
+  // ════════════════════════════════════════════════════════════
+  var pfxState = { group: 'region', sort: { key: 'totalReturnKRW', dir: -1 }, filter: 'all', open: {}, data: null, extras: {}, acctCache: {}, tradeCache: {} };
+  var PFX_COLS = [
+    { key: 'name', label: '종목', align: 'left' },
+    { key: 'weight', label: '비중' },
+    { key: 'marketValue', label: '평가금액' },
+    { key: 'pnl', label: '가격 손익' },
+    { key: 'divKRW', label: '누적배당' },
+    { key: 'totalReturnKRW', label: '총수익' },
+    { key: 'contribution', label: '기여도' },
+    { key: 'ytd', label: 'YTD' },
+  ];
+  function pfxEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pfxWon(v) { return Math.round(v || 0).toLocaleString('ko-KR'); }
+  function pfxPct(v, d) { if (v === null || v === undefined || !isFinite(v)) return '-'; return (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 1 : d) + '%'; }
+  function pfxColor(v) { return v > 0 ? '#c53030' : v < 0 ? '#2b6cb0' : '#4a5568'; }
+  function pfxSigned(v) { return '<span style="color:' + pfxColor(v) + ';">' + (v > 0 ? '+' : '') + pfxWon(v) + '</span>'; }
+  function pfxFx(v, cur) {
+    var d = cur === 'KRW' ? 0 : 2;
+    return Number(v || 0).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function pfxQty(q) { return Number(q || 0).toLocaleString('ko-KR', { maximumFractionDigits: 6 }); }
+
+  /** 행 데이터에 비중·YTD를 붙인다 */
+  function pfxRows(items, totalKRW) {
+    var year = new Date().getFullYear() + '-01-01';
+    return items.map(function(it) {
+      var r = Object.assign({}, it);
+      r.weight = totalKRW > 0 ? it.marketValue / totalKRW * 100 : 0;
+      r.ytdSinceBuy = !!(it.firstBuyDate && it.firstBuyDate >= year);
+      var ex = pfxState.extras[String(it.ticker).toUpperCase()];
+      var base = r.ytdSinceBuy ? it.avgPrice : (ex && ex.ytdBase);
+      r.ytd = base > 0 && it.currentPrice > 0 ? (it.currentPrice / base - 1) * 100 : null;
+      return r;
+    });
+  }
+
+  function pfxDriftTickers() {
+    var set = {};
+    if (!homeData || !homeData.alerts) return null;
+    homeData.alerts.forEach(function(a) { if (a.rule === 'drift' && a.tickers) a.tickers.forEach(function(t) { set[t] = true; }); });
+    return set;
+  }
+
+  function pfxFilterPass(r) {
+    var f = pfxState.filter;
+    if (f === 'loss') return r.totalReturnKRW < 0;
+    if (f === 'big') return r.weight >= 10;
+    if (f === 'div') return (r.divKRW || 0) > 0 || (r.annualDivKRW || 0) > 0;
+    if (f === 'drift') { var s = pfxDriftTickers(); return !!(s && s[String(r.ticker).toUpperCase().replace(/\.(KS|KQ)$/, '')]); }
+    return true;
+  }
+
+  function pfxGroupKey(r) {
+    var g = pfxState.group;
+    if (g === 'region') return r.region || '(지역 없음)';
+    if (g === 'class') return r.assetClass || '성장주';
+    if (g === 'tag') return r.strategyTag || '(태그 없음)';
+    if (g === 'account') return r._account || '(계좌 없음)';
+    return '';
+  }
+
+  function pfxSortVal(r, key) {
+    if (key === 'name') return String(r.name || r.ticker);
+    var v = r[key];
+    return v === null || v === undefined || !isFinite(v) ? -Infinity : v;
+  }
+
+  function pfxSum(rows) {
+    var s = { mv: 0, cost: 0, pnl: 0, div: 0, tr: 0, contrib: 0, weight: 0 };
+    rows.forEach(function(r) { s.mv += r.marketValue || 0; s.cost += r.purchaseAmt || 0; s.pnl += r.pnl || 0; s.div += r.divKRW || 0; s.tr += r.totalReturnKRW || 0; s.contrib += r.contribution || 0; s.weight += r.weight || 0; });
+    return s;
+  }
+
+  function pfxRender() {
+    var d = pfxState.data; if (!d) return;
+    var all = [].concat(d.stocks || [], d.funds || []);
+    var totalKRW = d.totalKRW || 0;
+
+    // 상단 요약 줄
+    var S = pfxSum(pfxRows(all, totalKRW));
+    var trPct = S.cost > 0 ? S.tr / S.cost * 100 : 0;
+    document.getElementById('pfxSummary').innerHTML =
+      '<div><span>평가금액</span><b>' + pfxWon(S.mv) + '</b></div>'
+      + '<div><span>매입금액</span><b>' + pfxWon(S.cost) + '</b></div>'
+      + '<div><span>가격 손익</span><b>' + pfxSigned(S.pnl) + '</b></div>'
+      + '<div><span>누적배당</span><b style="color:#2f855a;">' + pfxWon(S.div) + '</b></div>'
+      + '<div class="pfx-hl"><span>총수익</span><b>' + pfxSigned(S.tr) + ' <small style="color:' + pfxColor(trPct) + ';">' + pfxPct(trPct) + '</small></b></div>'
+      + '<div><span>현금</span><b>' + pfxWon(d.totalCashKRW) + '</b></div>';
+
+    // 계좌 묶음은 계좌별 조회 결과가 필요
+    var rowsSrc;
+    if (pfxState.group === 'account') {
+      var ck = pfxAcctKey();
+      if (!pfxState.acctCache[ck]) { pfxLoadAccounts(ck); document.getElementById('pfxTable').innerHTML = '<div class="pfx-empty">계좌별로 나눠 계산하는 중…</div>'; return; }
+      rowsSrc = pfxState.acctCache[ck];
+    } else {
+      rowsSrc = all;
+    }
+    var rows = pfxRows(rowsSrc, totalKRW);
+    if (pfxState.group === 'account') {
+      var allTr = all.reduce(function(s, r) { return s + (r.totalReturnKRW || 0); }, 0);
+      var allCost = all.reduce(function(s, r) { return s + (r.purchaseAmt || 0); }, 0);
+      var ok = allCost > 0 && Math.abs(allTr) >= allCost * 0.005;   // 서버와 같은 기준
+      rows.forEach(function(r) { r.contribution = ok ? r.totalReturnKRW / allTr * 100 : null; });
+    }
+    var shown = rows.filter(pfxFilterPass);
+    var sk = pfxState.sort.key, sd = pfxState.sort.dir;
+    var cmp = function(a, b) {
+      var x = pfxSortVal(a, sk), y = pfxSortVal(b, sk);
+      if (typeof x === 'string') return sd * x.localeCompare(y);
+      return sd * (x - y) || (b.marketValue - a.marketValue);
+    };
+
+    // 묶음
+    var groups = {}, order = [];
+    shown.forEach(function(r) { var k = pfxGroupKey(r); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+    order.sort(function(a, b) { return pfxSum(groups[b]).mv - pfxSum(groups[a]).mv; });
+
+    var head = '<tr>' + PFX_COLS.map(function(c) {
+      var arrow = c.key === sk ? (sd > 0 ? ' ▲' : ' ▼') : '';
+      return '<th class="' + (c.align === 'left' ? 'l' : '') + '" onclick="pfxSortBy(\'' + c.key + '\')">' + c.label + arrow + '</th>';
+    }).join('') + '</tr>';
+
+    var body = '';
+    var conc = (window.homeData && homeData.settings && homeData.settings.concentrationPct) || 20;
+    order.forEach(function(k) {
+      var g = groups[k].sort(cmp);
+      if (pfxState.group !== 'none') {
+        var gs = pfxSum(g), gp = gs.cost > 0 ? gs.tr / gs.cost * 100 : 0;
+        body += '<tr class="pfx-grp"><td class="l">' + pfxEsc(k) + ' <span style="color:#a0aec0;font-weight:400;">(' + g.length + ')</span></td>'
+          + '<td>' + gs.weight.toFixed(1) + '%</td><td>' + pfxWon(gs.mv) + '</td><td>' + pfxSigned(gs.pnl) + '</td><td style="color:#2f855a;">' + pfxWon(gs.div) + '</td>'
+          + '<td>' + pfxSigned(gs.tr) + '<div class="sub" style="color:' + pfxColor(gp) + ';">' + pfxPct(gp) + '</div></td>'
+          + '<td>' + (g.some(function(r) { return r.contribution !== null && r.contribution !== undefined; }) ? gs.contrib.toFixed(1) + '%' : '-') + '</td><td></td></tr>';
+      }
+      g.forEach(function(r) { body += pfxRowHtml(r, conc); });
+    });
+    if (!shown.length) body = '<tr><td colspan="8" class="pfx-empty">조건에 맞는 종목이 없습니다.</td></tr>';
+    var T = pfxSum(shown), tp = T.cost > 0 ? T.tr / T.cost * 100 : 0;
+    var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + '</td><td>' + pfxSigned(T.pnl)
+      + '</td><td style="color:#2f855a;">' + pfxWon(T.div) + '</td><td>' + pfxSigned(T.tr) + '<div class="sub" style="color:' + pfxColor(tp) + ';">' + pfxPct(tp) + '</div></td><td></td><td></td></tr>';
+    document.getElementById('pfxTable').innerHTML = '<table class="pfx-table"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table>';
+    document.querySelectorAll('#pfxFilters button').forEach(function(b) { b.classList.toggle('on', b.dataset.f === pfxState.filter); });
+  }
+
+  function pfxRowHtml(r, conc) {
+    var t = String(r.ticker), key = (r._account || '') + '|' + t;
+    var open = !!pfxState.open[key];
+    var chip = r.assetClass ? '<span class="ac-chip ac-' + r.assetClass + (r.assetClassDefault ? ' ac-default' : '') + '">' + r.assetClass + '</span>' : '';
+    var tag = r.strategyTag ? '<span class="pfx-tag">' + pfxEsc(r.strategyTag) + '</span>' : '';
+    var foreign = r.currency && r.currency !== 'KRW';
+    var trPct = r.totalReturnPct;
+    var wBar = '<div class="pfx-bar"><div style="width:' + Math.min(100, r.weight * 2) + '%;' + (r.weight >= conc ? 'background:#e53e3e;' : '') + '"></div></div>';
+    var html = '<tr class="pfx-row' + (open ? ' open' : '') + '" data-key="' + pfxEsc(key) + '" onclick="pfxToggle(this.dataset.key)">'
+      + '<td class="l"><span class="pfx-caret">' + (open ? '▾' : '▸') + '</span><b>' + pfxEsc(r.name || t) + '</b><div class="sub">' + pfxEsc(t) + ' ' + chip + tag + '</div></td>'
+      + '<td' + (r.weight >= conc ? ' style="color:#e53e3e;font-weight:700;"' : '') + '>' + r.weight.toFixed(1) + '%' + wBar + '</td>'
+      + '<td>' + pfxWon(r.marketValue) + (foreign ? '<div class="sub">' + pfxFx(r.marketValueFX, r.currency) + ' ' + r.currency + '</div>' : '') + '</td>'
+      + '<td>' + pfxSigned(r.pnl) + '<div class="sub" style="color:' + pfxColor(r.pnlPct) + ';">' + pfxPct(r.pnlPct) + '</div></td>'
+      + '<td style="color:#2f855a;">' + (r.divKRW ? pfxWon(r.divKRW) : '<span style="color:#cbd5e0;">-</span>') + '</td>'
+      + '<td class="pfx-tr">' + pfxSigned(r.totalReturnKRW) + '<div class="sub" style="color:' + pfxColor(trPct) + ';">' + pfxPct(trPct) + '</div></td>'
+      + '<td>' + (r.contribution === null || r.contribution === undefined ? '-' : r.contribution.toFixed(1) + '%') + '</td>'
+      + '<td style="color:' + pfxColor(r.ytd) + ';">' + pfxPct(r.ytd) + (r.ytdSinceBuy && r.ytd !== null ? '<div class="sub">매수 후</div>' : '') + '</td></tr>';
+    if (open) html += '<tr class="pfx-detail"><td colspan="8">' + pfxDetailHtml(r) + '</td></tr>';
+    return html;
+  }
+
+  function pfxDetailHtml(r) {
+    var t = String(r.ticker).toUpperCase().replace(/\.(KS|KQ)$/, '');
+    var ex = pfxState.extras[t];
+    var cur = r.currency || 'KRW';
+    var pos52 = '';
+    if (ex && ex.high52 > ex.low52) {
+      var p = Math.max(0, Math.min(100, (r.currentPrice - ex.low52) / (ex.high52 - ex.low52) * 100));
+      pos52 = '<div class="pfx-52"><div class="pfx-52bar"><div style="left:' + p + '%;"></div></div><div class="sub">' + pfxFx(ex.low52, cur) + ' ~ ' + pfxFx(ex.high52, cur) + ' · 하위 ' + p.toFixed(0) + '%</div></div>';
+    }
+    var yld = r.marketValueFX > 0 && r.annualDivFX ? r.annualDivFX / r.marketValueFX * 100 : null;
+    var yoc = r.purchaseAmtFX > 0 && r.annualDivFX ? r.annualDivFX / r.purchaseAmtFX * 100 : null;
+    var exTxt = ex && ex.exDiv ? ex.exDiv.date + ' <span class="sub">(예상, ' + ex.exDiv.businessDays + '영업일 뒤)</span>' : '-';
+    var me = r.maturityEval;
+    var mat = me ? '<div><span>만기(' + pfxEsc(me.maturityDate) + ')</span>' + pfxFx(me.maturityValueFX, cur) + ' <span style="color:' + pfxColor(me.maturityPnlPct) + ';">' + pfxPct(me.maturityPnlPct) + '</span></div>' : '';
+    var tk = pfxEsc(r.ticker);
+    var trades = pfxState.tradeCache[t];
+    var tradeHtml = trades === undefined ? '<div class="sub">불러오는 중…</div>'
+      : !trades.length ? '<div class="sub">거래 기록 없음</div>'
+      : '<table class="pfx-trades">' + trades.map(function(x) { return '<tr><td>' + pfxEsc(x.date) + '</td><td>' + pfxEsc(x.trade) + '</td><td>' + pfxEsc(x.account) + '</td><td class="r">' + pfxQty(x.qty) + '주</td><td class="r">' + pfxFx(x.price, cur) + '</td></tr>'; }).join('') + '</table>';
+    if (trades === undefined) pfxLoadTrades(t);
+    return '<div class="pfx-dgrid">'
+      + '<div class="pfx-dbox"><h4>보유</h4>'
+      + '<div><span>매입단가 × 수량</span>' + pfxFx(r.avgPrice, cur) + ' × ' + pfxQty(r.quantity) + '주</div>'
+      + '<div><span>매입금액</span>' + pfxWon(r.purchaseAmt) + '원</div>'
+      + '<div><span>현재가</span>' + pfxFx(r.currentPrice, cur) + ' ' + cur + '</div>'
+      + '<div><span>52주 위치</span>' + (pos52 || '-') + '</div>' + mat + '</div>'
+      + '<div class="pfx-dbox"><h4>배당</h4>'
+      + '<div><span>현재가 배당률</span>' + (yld === null ? '-' : yld.toFixed(2) + '%') + '</div>'
+      + '<div><span>원금 대비(YoC)</span>' + (yoc === null ? '-' : yoc.toFixed(2) + '%') + '</div>'
+      + '<div><span>다음 배당락</span>' + exTxt + '</div></div>'
+      + '<div class="pfx-dbox"><h4>메모 <button class="home-link" onclick="event.stopPropagation();openHoldingsModal()">편집</button></h4>'
+      + '<div><span>목표가</span>' + (r.targetPrice ? pfxFx(r.targetPrice, cur) : '-') + '</div>'
+      + '<div><span>손절가</span>' + (r.stopPrice ? pfxFx(r.stopPrice, cur) : '-') + '</div>'
+      + '<div><span>매수 근거</span>' + (r.memo ? pfxEsc(r.memo) : '-') + '</div></div>'
+      + '<div class="pfx-dbox"><h4>최근 거래 <button class="home-link" onclick="event.stopPropagation();switchTab(\'input\')">＋ 거래 입력</button></h4>' + tradeHtml + '</div>'
+      + '</div>';
+  }
+
+  function pfxToggle(key) { pfxState.open[key] = !pfxState.open[key]; pfxRender(); }
+  function pfxSortBy(k) {
+    if (pfxState.sort.key === k) pfxState.sort.dir *= -1; else pfxState.sort = { key: k, dir: k === 'name' ? 1 : -1 };
+    pfxRender();
+  }
+  function pfxSetFilter(f) {
+    pfxState.filter = pfxState.filter === f ? 'all' : f;
+    if (f === 'drift' && !(window.homeData && homeData.alerts) && typeof loadHome === 'function') {
+      loadHome(false);
+      var tries = 0, iv = setInterval(function() { tries++; if ((window.homeData && homeData.alerts) || tries > 40) { clearInterval(iv); pfxRender(); } }, 500);
+    }
+    pfxRender();
+  }
+  function pfxSetGroup(g) { pfxState.group = g; pfxRender(); }
+
+  function pfxAcctKey() { return JSON.stringify(currentOvFilters || {}); }
+  function pfxLoadAccounts(ck) {
+    if (pfxState.acctLoading === ck) return;
+    pfxState.acctLoading = ck;
+    var f = currentOvFilters || { owner: currentOwner, accountOwner: currentAccountOwner };
+    var accts = f.account ? [f.account] : Array.prototype.slice.call(document.querySelectorAll('#ovAccount option')).map(function(o) { return o.value; }).filter(Boolean);
+    Promise.all(accts.map(function(a) {
+      return fetch('/api/portfolio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, f, { account: a })) })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { return (d.success ? [].concat(d.stocks || [], d.funds || []) : []).map(function(x) { x._account = a; return x; }); })
+        .catch(function() { return []; });
+    })).then(function(lists) {
+      pfxState.acctCache[ck] = [].concat.apply([], lists);
+      pfxState.acctLoading = null;
+      if (pfxState.group === 'account') pfxRender();
+    });
+  }
+
+  function pfxLoadTrades(t) {
+    pfxState.tradeCache[t] = undefined;
+    if (pfxState['tl_' + t]) return;
+    pfxState['tl_' + t] = true;
+    fetch('/api/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: currentOwner, accountOwner: currentAccountOwner, ticker: t }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var h = (d.headers || []).map(function(x) { return String(x).toLowerCase(); });
+        var ix = function(n) { return h.indexOf(n); };
+        var list = (d.data || []).map(function(row) {
+          return { date: String(row[ix('date')] || '').slice(0, 10), trade: row[ix('trade')], account: row[ix('account')] || '', qty: Number(row[ix('quantity')]) || 0, price: Number(row[ix('price')]) || 0 };
+        }).sort(function(a, b) { return b.date.localeCompare(a.date); }).slice(0, 5);
+        pfxState.tradeCache[t] = list;
+      })
+      .catch(function() { pfxState.tradeCache[t] = []; })
+      .then(function() { pfxState['tl_' + t] = false; pfxRender(); });
+  }
+
+  function pfxLoadExtras(items) {
+    var need = items.map(function(i) { return String(i.ticker).toUpperCase().replace(/\.(KS|KQ)$/, ''); }).filter(function(t) { return !pfxState.extras[t]; });
+    if (!need.length) return;
+    fetch('/api/holdings-extras', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers: need }) })
+      .then(function(r) { return r.json(); })
+      .then(function(d) { if (d.success) { Object.keys(d.items || {}).forEach(function(k) { pfxState.extras[k] = d.items[k]; }); pfxRender(); } })
+      .catch(function() {});
+  }
+
+  function pfxOnData(d) {
+    if (!d || !d.success) return;
+    pfxState.data = d; pfxState.open = {}; pfxState.tradeCache = {};
+    pfxRender();
+    pfxLoadExtras([].concat(d.stocks || [], d.funds || []));
+  }
+
+  (function() {
+    var prevRP = window.renderPortfolio;
+    window.renderPortfolio = function(d) {
+      prevRP(d);
+      if (window.FIMA_FLAGS && FIMA_FLAGS.v2) pfxOnData(d);
+    };
+  })();
 
   // 최종 switchTab 감싸기(기존 감싸기들 다음): v2 막대 강조와 새 탭 로딩
   (function() {
