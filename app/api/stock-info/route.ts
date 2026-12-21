@@ -124,6 +124,36 @@ function calcRsi(closes: (number | null)[], period = 14): number | null {
   return Math.round((100 - 100 / (1 + avgGain / avgLoss)) * 10) / 10;
 }
 
+// 기간(startTs 이후) RSI 시계열. 기간 이전 데이터로 워밍업해 첫 값부터 안정적으로 계산
+function calcRsiSeries(
+  timestamps: number[],
+  closes: (number | null)[],
+  startTs: number,
+  period = 14,
+): number[] {
+  const ts: number[] = [];
+  const c: number[] = [];
+  closes.forEach((v, i) => { if (v != null && v > 0) { c.push(v); ts.push(timestamps[i]); } });
+  if (c.length < period + 1) return [];
+  const out: number[] = [];
+  const toRsi = (g: number, l: number) =>
+    (g === 0 && l === 0) ? 50 : l === 0 ? 100 : Math.round((100 - 100 / (1 + g / l)) * 10) / 10;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = c[i] - c[i - 1];
+    if (d >= 0) gain += d; else loss -= d;
+  }
+  let avgGain = gain / period, avgLoss = loss / period;
+  if (ts[period] >= startTs) out.push(toRsi(avgGain, avgLoss));
+  for (let i = period + 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1];
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+    if (ts[i] >= startTs) out.push(toRsi(avgGain, avgLoss));
+  }
+  return out;
+}
+
 function buildPeriodData(
   timestamps: number[],
   closes: (number | null)[],
@@ -226,6 +256,7 @@ export async function POST(req: NextRequest) {
         low52:      w52.low,
         ytd, mtd, w52,
         rsi:        calcRsi(closes),
+        rsi52:      calcRsiSeries(timestamps, closes, w52Start),
         dividend: { fwdAmount: 0, fwdYield: 0, ttmAmount: 0, ttmYield: 0, history: [] },
       });
     }
@@ -357,6 +388,7 @@ export async function POST(req: NextRequest) {
       mtd,
       w52,
       rsi:       calcRsi(closes),
+      rsi52:     calcRsiSeries(timestamps, closes, w52Start),
       dividend:  { fwdAmount, fwdYield, ttmAmount, ttmYield, history },
     });
   } catch (e: any) {
