@@ -104,6 +104,26 @@ function fmtDate(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// RSI (Wilder 방식, 일봉 종가 기준). 데이터가 부족하면 null
+function calcRsi(closes: (number | null)[], period = 14): number | null {
+  const c = closes.filter((v): v is number => v != null && v > 0);
+  if (c.length < period + 1) return null;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = c[i] - c[i - 1];
+    if (d >= 0) gain += d; else loss -= d;
+  }
+  let avgGain = gain / period, avgLoss = loss / period;
+  for (let i = period + 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1];
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+  }
+  if (avgGain === 0 && avgLoss === 0) return 50;
+  if (avgLoss === 0) return 100;
+  return Math.round((100 - 100 / (1 + avgGain / avgLoss)) * 10) / 10;
+}
+
 function buildPeriodData(
   timestamps: number[],
   closes: (number | null)[],
@@ -205,6 +225,7 @@ export async function POST(req: NextRequest) {
         high52:     w52.high,
         low52:      w52.low,
         ytd, mtd, w52,
+        rsi:        calcRsi(closes),
         dividend: { fwdAmount: 0, fwdYield: 0, ttmAmount: 0, ttmYield: 0, history: [] },
       });
     }
@@ -335,6 +356,7 @@ export async function POST(req: NextRequest) {
       ytd,
       mtd,
       w52,
+      rsi:       calcRsi(closes),
       dividend:  { fwdAmount, fwdYield, ttmAmount, ttmYield, history },
     });
   } catch (e: any) {

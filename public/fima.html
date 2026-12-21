@@ -9218,6 +9218,7 @@
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;">등락률</th>' +
         '<th style="padding:7px 10px;text-align:center;white-space:nowrap;" title="52주 최저(0%)~최고(100%) 사이에서 현재가 위치">52주 위치</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;" title="52주 최고가에서 현재가까지 내려온 비율">고점 대비</th>' +
+        '<th style="padding:7px 10px;text-align:center;white-space:nowrap;" title="RSI(14일, 일봉 종가 기준) · 70 이상 과매수, 30 이하 과매도">RSI</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;" title="최근 12개월 주당 배당 합계 ÷ 현재가 (세전)">배당률</th>' +
         '<th style="padding:7px 10px;text-align:right;white-space:nowrap;" title="현재가가 이 값 이하로 내려오면 홈과 텔레그램으로 알려 줍니다">매수 희망가</th>' +
         '<th style="padding:7px 10px;text-align:center;white-space:nowrap;color:#a0aec0;font-weight:400;min-width:150px;">52주 차트</th>' +
@@ -9290,6 +9291,7 @@
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + changeStr + '</td>' +
           '<td style="padding:8px 10px;text-align:center;min-width:76px;">' + posStr + '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + ddStr + '</td>' +
+          '<td class="wl-rsi" style="padding:8px 10px;text-align:center;white-space:nowrap;"><span style="color:#a0aec0;">-</span></td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + yStr + '</td>' +
           '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">' + wlBuyCell(it, isKRW, tkSafe, grpSafe) + '</td>' +
           '<td class="wl-sparkline" data-ticker="' + it.ticker + '" data-iskrw="' + (isKRW ? '1' : '0') + '" ' +
@@ -9317,6 +9319,20 @@
     if (icon) icon.textContent = collapsed ? '▼' : '▶';
   }
 
+  // RSI 색상·상태 (70 이상 과매수, 30 이하 과매도)
+  function rsiInfo(v) {
+    if (v >= 70) return { col: '#c53030', bg: '#fff5f5', label: '과매수' };
+    if (v <= 30) return { col: '#2b6cb0', bg: '#ebf8ff', label: '과매도' };
+    return { col: '#4a5568', bg: 'transparent', label: '중립' };
+  }
+  function wlRsiCellHtml(v) {
+    if (v === null || v === undefined || isNaN(v)) return '<span style="color:#a0aec0;">-</span>';
+    var r = rsiInfo(v);
+    var strong = (r.label !== '중립');
+    return '<span style="color:' + r.col + ';background:' + r.bg + ';font-weight:' + (strong ? 700 : 500) + ';' + (strong ? 'padding:2px 7px;border-radius:10px;' : '') + '">' + Number(v).toFixed(1) + '</span>'
+      + (strong ? '<div style="font-size:0.72em;color:' + r.col + ';margin-top:2px;">' + r.label + '</div>' : '');
+  }
+
   function loadWlSparklines() {
     var cells = document.querySelectorAll('#wlContent .wl-sparkline');
     cells.forEach(function(cell) {
@@ -9331,6 +9347,10 @@
       })
       .then(function(r) { return r.json(); })
       .then(function(d) {
+        if (!d.error && cell.parentNode) {
+          var rsiCell = cell.parentNode.querySelector('.wl-rsi');
+          if (rsiCell) rsiCell.innerHTML = wlRsiCellHtml(d.rsi);
+        }
         if (d.error || !d.w52 || !d.w52.prices || d.w52.prices.length < 2) return;
 
         var prices = d.w52.prices;
@@ -10722,6 +10742,33 @@
           divSummary + histTable +
         '</div>';
     }
+
+    // ── RSI (배당 정보 위) ──
+    var rsiHtml = '';
+    if (d.rsi !== null && d.rsi !== undefined && !isNaN(d.rsi)) {
+      var ri = rsiInfo(d.rsi);
+      var rsiLeft = Math.max(0, Math.min(100, d.rsi));
+      rsiHtml =
+        '<div style="margin-bottom:14px;">' +
+          '<div style="font-weight:700;color:#2d2747;font-size:0.85em;margin-bottom:7px;">📈 RSI <span style="font-weight:400;color:#718096;font-size:0.9em;">(14일)</span></div>' +
+          '<div style="background:#f5f3ff;border-radius:7px;padding:8px 10px 6px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
+              '<span style="font-size:1.15rem;font-weight:700;color:' + ri.col + ';">' + Number(d.rsi).toFixed(1) + '</span>' +
+              '<span style="font-size:0.8em;font-weight:600;color:' + ri.col + ';">' + ri.label + '</span>' +
+            '</div>' +
+            '<div style="position:relative;height:6px;margin:8px 2px 3px;border-radius:3px;background:linear-gradient(90deg,#bee3f8 0%,#bee3f8 30%,#e9d8fd 30%,#e9d8fd 70%,#fed7d7 70%,#fed7d7 100%);">' +
+              '<i style="position:absolute;top:-3px;left:' + rsiLeft.toFixed(1) + '%;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:' + ri.col + ';"></i>' +
+            '</div>' +
+            '<div style="position:relative;height:14px;font-size:0.7em;color:#a0aec0;">' +
+              '<span style="position:absolute;left:0;">0</span>' +
+              '<span style="position:absolute;left:30%;transform:translateX(-50%);">30</span>' +
+              '<span style="position:absolute;left:70%;transform:translateX(-50%);">70</span>' +
+              '<span style="position:absolute;right:0;">100</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    rightCol = rsiHtml + rightCol;
 
     // ── 2컬럼 레이아웃 ──
     var twoCol =
