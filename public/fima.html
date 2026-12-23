@@ -1128,6 +1128,8 @@
     .pfx-row td.l { background:#fff; } .pfx-row:hover td.l { background:#faf9ff; } .pfx-row.open td.l { background:#f5f3ff; }
     @media (max-width: 600px) { .pfx-table td.l { max-width:150px; white-space:normal; box-shadow:2px 0 3px rgba(0,0,0,0.04); } }
     .pfx-caret { color:#a0aec0; display:inline-block; width:14px; }
+    .stk-link { cursor:pointer; color:#7c6ce0; text-decoration:underline dotted; text-underline-offset:2px; } .stk-link:hover { text-decoration-style:solid; }
+    .pv2-cname .stk-link { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .pfx-tr { font-weight:700; }
     .pfx-grp td { background:#f8f7fd; font-weight:700; color:#2d2747; border-top:2px solid #e5e1f5; }
     .pfx-total td { background:#f0ecff; font-weight:700; color:#2d2747; }
@@ -5201,6 +5203,7 @@
         // Date \uCEEC\uB7FC sticky
         const extraCls = (i === dateIdx) ? ' sticky-left' : '';
         const extraStyle = (i === dateIdx) ? ' style="background:inherit;"' : '';
+        if (h === 'Ticker' && val) val = stkLink(val, val);
         cells.push('<td class="' + cls + extraCls + '"' + extraStyle + '>' + val + '</td>');
 
         if (i === insertAfter) cells.push(totalKRWCell);
@@ -7862,7 +7865,7 @@
           items.forEach(function(v) {
             html += '<tr>'
               + '<td style="' + tdStyle + '">' + (v.name || '-') + '</td>'
-              + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + v.ticker + '</td>'
+              + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + stkLink(v.ticker, v.ticker) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.divFX, v.currency) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;font-weight:600;color:#c05621;">' + fmtKRW(v.divKRW) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.taxFX, v.currency) + '</td>'
@@ -7887,7 +7890,7 @@
         ydata.byTicker.forEach(function(v) {
           html += '<tr>'
             + '<td style="' + tdStyle + '">' + (v.name || '-') + '</td>'
-            + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + v.ticker + '</td>'
+            + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + stkLink(v.ticker, v.ticker) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.divFX || 0, v.currency) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;font-weight:600;color:#c05621;">' + fmtKRW(v.divKRW || 0) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.taxFX, v.currency) + '</td>'
@@ -9057,7 +9060,7 @@
           items.forEach(function(v) {
             html += '<tr>'
               + '<td style="' + tdStyle + '">' + (v.name || '-') + '</td>'
-              + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + v.ticker + '</td>'
+              + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + stkLink(v.ticker, v.ticker) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.divFX, v.currency) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;font-weight:600;color:#c05621;">' + fmtKRW(v.divKRW) + '</td>'
               + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.taxFX, v.currency) + '</td>'
@@ -9082,7 +9085,7 @@
         ydata.byTicker.forEach(function(v) {
           html += '<tr>'
             + '<td style="' + tdStyle + '">' + (v.name || '-') + '</td>'
-            + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + v.ticker + '</td>'
+            + '<td style="' + tdStyle + 'font-family:monospace;color:#7c6ce0;">' + stkLink(v.ticker, v.ticker) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.divFX || 0, v.currency) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;font-weight:600;color:#c05621;">' + fmtKRW(v.divKRW || 0) + '</td>'
             + '<td style="' + tdStyle + 'text-align:right;">' + fmtFX(v.taxFX, v.currency) + '</td>'
@@ -10461,6 +10464,15 @@
     })
     .catch(function(e) { body.innerHTML = '<div style="color:#c53030;padding:16px;">요청 실패: ' + e.message + '</div>'; });
   }
+
+  // 어느 화면에서든 종목명·티커를 누르면 종목 상세 팝업을 열도록 감싸는 링크
+  function stkLink(ticker, innerHtml) {
+    var t = String(ticker == null ? '' : ticker).trim();
+    if (!t || t === '-') return innerHtml;
+    var a = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return '<span class="stk-link" data-ticker="' + a + '" title="종목 상세 보기" onclick="event.stopPropagation();showStockDetail(this.dataset.ticker,event)">' + innerHtml + '</span>';
+  }
+  window.stkLink = stkLink;
 
   function closeStockDetail() {
     var p = document.getElementById('rbStockPopup');
@@ -14079,7 +14091,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var trPct = r.totalReturnPct;
     var wBar = '<div class="pfx-bar"><div style="width:' + Math.min(100, r.weight * 2) + '%;' + (r.weight >= conc ? 'background:#e53e3e;' : '') + '"></div></div>';
     var html = '<tr class="pfx-row' + (open ? ' open' : '') + '" data-key="' + pfxEsc(key) + '" onclick="pfxToggle(this.dataset.key)">'
-      + '<td class="l"><span class="pfx-caret">' + (open ? '▾' : '▸') + '</span><b>' + pfxEsc(r.name || t) + '</b><div class="sub">' + pfxEsc(t) + ' ' + chip + tag + '</div></td>'
+      + '<td class="l"><span class="pfx-caret">' + (open ? '▾' : '▸') + '</span>' + stkLink(t, '<b>' + pfxEsc(r.name || t) + '</b>') + '<div class="sub">' + pfxEsc(t) + ' ' + chip + tag + '</div></td>'
       + '<td' + (r.weight >= conc ? ' style="color:#e53e3e;font-weight:700;"' : '') + '>' + r.weight.toFixed(1) + '%' + wBar + '</td>'
       + '<td>' + pfxWon(r.marketValue) + (foreign ? '<div class="sub">' + pfxFx(r.marketValueFX, r.currency) + ' ' + r.currency + '</div>' : '') + '</td>'
       + '<td>' + pfxSigned(r.pnl) + '<div class="sub" style="color:' + pfxColor(r.pnlPct) + ';">' + pfxPct(r.pnlPct) + '</div></td>'
@@ -14453,7 +14465,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (!arr.length) return '<div class="pv2-loading" style="padding:8px;">' + (pos ? '수익 낸 종목 없음' : '손실 낸 종목 없음') + '</div>';
       var mx = Math.max.apply(null, arr.map(function(x) { return Math.abs(x.krw); }));
       return arr.map(function(x) {
-        return '<div class="pv2-crow"><div class="pv2-cname"><b>' + pfxEsc(x.name || x.ticker) + '</b><small>' + pfxEsc(x.ticker) + '</small></div>'
+        return '<div class="pv2-crow"><div class="pv2-cname">' + stkLink(x.ticker, '<b>' + pfxEsc(x.name || x.ticker) + '</b>') + '<small>' + pfxEsc(x.ticker) + '</small></div>'
           + '<div class="pv2-cbar"><div style="width:' + (Math.abs(x.krw) / mx * 100).toFixed(1) + '%;background:' + (pos ? '#fc8181' : '#90cdf4') + ';"></div></div>'
           + '<div class="pv2-cval">' + pv2Signed(x.krw) + '</div></div>';
       }).join('');
@@ -14558,7 +14570,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
           : '<table class="pv2-tbl" style="min-width:0;"><thead><tr><th class="l">지급(예상)</th><th class="l">종목</th><th>배당락</th><th>주당</th><th>예상 금액</th></tr></thead><tbody>'
           + list.map(function(c) {
             var cur = c.currency || 'KRW', perStr = cur === 'KRW' ? incWon(c.perShare) + '원' : Number(c.perShare).toFixed(4).replace(/0+$/, '').replace(/\.$/, '') + ' ' + cur;
-            return '<tr><td class="l">' + c.payDate.slice(5).replace('-', '/') + '</td><td class="l"><b>' + pfxEsc(c.name || c.ticker) + '</b> <small style="color:#a0aec0;">' + pfxEsc(c.ticker) + '</small>'
+            return '<tr><td class="l">' + c.payDate.slice(5).replace('-', '/') + '</td><td class="l">' + stkLink(c.ticker, '<b>' + pfxEsc(c.name || c.ticker) + '</b>') + ' <small style="color:#a0aec0;">' + pfxEsc(c.ticker) + '</small>'
               + (c.past ? ' <span class="pfx-tag" style="background:#fefcbf;color:#975a16;">배당락 지남</span>' : '') + '</td>'
               + '<td>' + c.exDate.slice(5).replace('-', '/') + '</td><td>' + perStr + '</td><td><b>' + incWon(c.amountKRW) + '</b></td></tr>';
           }).join('') + '</tbody></table>';
@@ -14576,7 +14588,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       '<div class="pv2-note" style="margin:0 0 8px;">' + (bad.length ? '⚠️ <b style="color:#c53030;">' + bad.length + '개 종목</b>은 받은 배당보다 가격 손실이 큽니다 — 배당을 받아도 원금이 줄고 있습니다.' : '받은 배당보다 가격 손실이 큰 종목은 없습니다.') + '</div>'
       + '<div style="overflow-x:auto;"><table class="pv2-tbl"><thead><tr><th class="l">종목</th><th>받은 배당</th><th>가격 손익</th><th>총수익</th><th class="l">판단</th></tr></thead><tbody>'
       + q.map(function(x) {
-        return '<tr' + (x.lossOverDiv ? ' style="background:#fff5f5;"' : '') + '><td class="l"><b>' + pfxEsc(x.name || x.ticker) + '</b> <small style="color:#a0aec0;">' + pfxEsc(x.ticker) + '</small></td>'
+        return '<tr' + (x.lossOverDiv ? ' style="background:#fff5f5;"' : '') + '><td class="l">' + stkLink(x.ticker, '<b>' + pfxEsc(x.name || x.ticker) + '</b>') + ' <small style="color:#a0aec0;">' + pfxEsc(x.ticker) + '</small></td>'
           + '<td style="color:#2f855a;">' + incWon(x.divKRW) + '</td><td>' + pv2Signed(x.pnl) + '</td><td><b>' + pv2Signed(x.totalReturnKRW) + '</b></td>'
           + '<td class="l" style="font-size:0.76rem;">' + (x.lossOverDiv ? '<span style="color:#c53030;font-weight:700;">가격 손실 &gt; 배당</span>' : x.pnl < 0 ? '<span style="color:#975a16;">배당이 손실을 메움</span>' : '<span style="color:#2f855a;">가격도 이익</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>'
@@ -14770,7 +14782,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
         + orders.map(function(o) {
           var sc = o.side === '매도' ? '#3182ce' : '#e53e3e';
           return '<tr><td class="l"><b style="color:' + sc + ';">' + o.side + '</b></td><td class="l">' + pfxEsc(o.account) + '</td>'
-            + '<td class="l"><b>' + pfxEsc(o.name) + '</b> <small style="color:#a0aec0;">' + pfxEsc(o.ticker) + ' · ' + o.cls + '</small></td>'
+            + '<td class="l">' + stkLink(o.ticker, '<b>' + pfxEsc(o.name) + '</b>') + ' <small style="color:#a0aec0;">' + pfxEsc(o.ticker) + ' · ' + o.cls + '</small></td>'
             + '<td><b>' + o.qty.toLocaleString('ko-KR') + '주</b></td><td>' + (usd ? o.price.toFixed(2) : Math.round(o.price).toLocaleString('ko-KR')) + '</td>'
             + '<td><b>' + rbxFmt(o.amount) + '</b></td>' + (usd ? '<td style="color:#718096;">' + Math.round(o.amount * fx).toLocaleString('ko-KR') + '원</td>' : '')
             + '<td>' + (o.gain === null ? '<span style="color:#a0aec0;">-</span>' : '<span style="color:' + (o.gain >= 0 ? '#e53e3e' : '#3182ce') + ';">' + (o.gain >= 0 ? '+' : '') + rbxFmt(o.gain) + '</span>') + '</td>'
