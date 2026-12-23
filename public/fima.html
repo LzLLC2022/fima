@@ -13956,6 +13956,11 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     var d = cur === 'KRW' ? 0 : 2;
     return Number(v || 0).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
+  /** 원화 금액 아래에 붙는 현지 통화 금액 줄. cur가 없거나 KRW면 빈 문자열 */
+  function pfxFxSub(v, cur, signed) {
+    if (!cur || cur === 'KRW' || v === null || v === undefined || !isFinite(v)) return '';
+    return '<div class="sub"' + (signed ? ' style="color:' + pfxColor(v) + ';"' : '') + '>' + (signed && v > 0 ? '+' : '') + pfxFx(v, cur) + ' ' + pfxEsc(cur) + '</div>';
+  }
   function pfxQty(q) { return Number(q || 0).toLocaleString('ko-KR', { maximumFractionDigits: 6 }); }
 
   /** 행 데이터에 비중·YTD를 붙인다 */
@@ -14004,7 +14009,10 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   }
 
   function pfxSum(rows) {
-    var s = { mv: 0, cost: 0, pnl: 0, div: 0, tr: 0, contrib: 0, weight: 0 };
+    var s = { mv: 0, cost: 0, pnl: 0, div: 0, tr: 0, contrib: 0, weight: 0, pnlFX: 0, divFX: 0, trFX: 0, cur: null };
+    // 현지 통화 합계: 묶음 안 종목이 모두 같은 외화일 때만 cur가 정해진다(섞이면 '')
+    rows.forEach(function(r) { var c = r.currency || 'KRW'; s.cur = s.cur === null ? c : (s.cur === c ? c : ''); s.pnlFX += r.pnlFX || 0; s.divFX += r.divFX || 0; s.trFX += r.totalReturnFX || 0; });
+    if (s.cur === 'KRW') s.cur = '';
     rows.forEach(function(r) { s.mv += r.marketValue || 0; s.cost += r.purchaseAmt || 0; s.pnl += r.pnl || 0; s.div += r.divKRW || 0; s.tr += r.totalReturnKRW || 0; s.contrib += r.contribution || 0; s.weight += r.weight || 0; });
     return s;
   }
@@ -14066,16 +14074,16 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (pfxState.group !== 'none') {
         var gs = pfxSum(g), gp = gs.cost > 0 ? gs.tr / gs.cost * 100 : 0;
         body += '<tr class="pfx-grp"><td class="l">' + pfxEsc(k) + ' <span style="color:#a0aec0;font-weight:400;">(' + g.length + ')</span></td>'
-          + '<td>' + gs.weight.toFixed(1) + '%</td><td>' + pfxWon(gs.mv) + '</td><td>' + pfxSigned(gs.pnl) + '</td><td style="color:#2f855a;">' + pfxWon(gs.div) + '</td>'
-          + '<td>' + pfxSigned(gs.tr) + '<div class="sub" style="color:' + pfxColor(gp) + ';">' + pfxPct(gp) + '</div></td>'
+          + '<td>' + gs.weight.toFixed(1) + '%</td><td>' + pfxWon(gs.mv) + '</td><td>' + pfxSigned(gs.pnl) + pfxFxSub(gs.pnlFX, gs.cur, true) + '</td><td style="color:#2f855a;">' + pfxWon(gs.div) + pfxFxSub(gs.divFX, gs.cur) + '</td>'
+          + '<td>' + pfxSigned(gs.tr) + pfxFxSub(gs.trFX, gs.cur, true) + '<div class="sub" style="color:' + pfxColor(gp) + ';">' + pfxPct(gp) + '</div></td>'
           + '<td>' + (g.some(function(r) { return r.contribution !== null && r.contribution !== undefined; }) ? gs.contrib.toFixed(1) + '%' : '-') + '</td><td></td></tr>';
       }
       g.forEach(function(r) { body += pfxRowHtml(r, conc); });
     });
     if (!shown.length) body = '<tr><td colspan="8" class="pfx-empty">조건에 맞는 종목이 없습니다.</td></tr>';
     var T = pfxSum(shown), tp = T.cost > 0 ? T.tr / T.cost * 100 : 0;
-    var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + '</td><td>' + pfxSigned(T.pnl)
-      + '</td><td style="color:#2f855a;">' + pfxWon(T.div) + '</td><td>' + pfxSigned(T.tr) + '<div class="sub" style="color:' + pfxColor(tp) + ';">' + pfxPct(tp) + '</div></td><td></td><td></td></tr>';
+    var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + '</td><td>' + pfxSigned(T.pnl) + pfxFxSub(T.pnlFX, T.cur, true)
+      + '</td><td style="color:#2f855a;">' + pfxWon(T.div) + pfxFxSub(T.divFX, T.cur) + '</td><td>' + pfxSigned(T.tr) + pfxFxSub(T.trFX, T.cur, true) + '<div class="sub" style="color:' + pfxColor(tp) + ';">' + pfxPct(tp) + '</div></td><td></td><td></td></tr>';
     var tw = document.getElementById('pfxTable');
     tw.style.setProperty('--pfxw', Math.max(240, tw.clientWidth - 26) + 'px');   // 펼침 내용은 보이는 폭에 맞춤
     document.getElementById('pfxTable').innerHTML = '<table class="pfx-table"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table>';
@@ -14094,9 +14102,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       + '<td class="l"><span class="pfx-caret">' + (open ? '▾' : '▸') + '</span>' + stkLink(t, '<b>' + pfxEsc(r.name || t) + '</b>') + '<div class="sub">' + pfxEsc(t) + ' ' + chip + tag + '</div></td>'
       + '<td' + (r.weight >= conc ? ' style="color:#e53e3e;font-weight:700;"' : '') + '>' + r.weight.toFixed(1) + '%' + wBar + '</td>'
       + '<td>' + pfxWon(r.marketValue) + (foreign ? '<div class="sub">' + pfxFx(r.marketValueFX, r.currency) + ' ' + r.currency + '</div>' : '') + '</td>'
-      + '<td>' + pfxSigned(r.pnl) + '<div class="sub" style="color:' + pfxColor(r.pnlPct) + ';">' + pfxPct(r.pnlPct) + '</div></td>'
-      + '<td style="color:#2f855a;">' + (r.divKRW ? pfxWon(r.divKRW) : '<span style="color:#cbd5e0;">-</span>') + '</td>'
-      + '<td class="pfx-tr">' + pfxSigned(r.totalReturnKRW) + '<div class="sub" style="color:' + pfxColor(trPct) + ';">' + pfxPct(trPct) + '</div></td>'
+      + '<td>' + pfxSigned(r.pnl) + pfxFxSub(r.pnlFX, r.currency, true) + '<div class="sub" style="color:' + pfxColor(r.pnlPct) + ';">' + pfxPct(r.pnlPct) + '</div></td>'
+      + '<td style="color:#2f855a;">' + (r.divKRW ? pfxWon(r.divKRW) + pfxFxSub(r.divFX, r.currency) : '<span style="color:#cbd5e0;">-</span>') + '</td>'
+      + '<td class="pfx-tr">' + pfxSigned(r.totalReturnKRW) + pfxFxSub(r.totalReturnFX, r.currency, true) + '<div class="sub" style="color:' + pfxColor(trPct) + ';">' + pfxPct(trPct) + '</div></td>'
       + '<td>' + (r.contribution === null || r.contribution === undefined ? '-' : r.contribution.toFixed(1) + '%') + '</td>'
       + '<td style="color:' + pfxColor(r.ytd) + ';">' + pfxPct(r.ytd) + (r.ytdSinceBuy && r.ytd !== null ? '<div class="sub">매수 후</div>' : '') + '</td></tr>';
     if (open) html += '<tr class="pfx-detail"><td colspan="8">' + pfxDetailHtml(r) + '</td></tr>';
