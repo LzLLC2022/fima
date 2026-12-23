@@ -10817,7 +10817,17 @@
       }
       rsiHtml =
         '<div style="margin-bottom:14px;">' +
-          '<div style="font-weight:700;color:#2d2747;font-size:0.85em;margin-bottom:7px;">📈 RSI <span style="font-weight:400;color:#718096;font-size:0.9em;">(14일)</span></div>' +
+          '<div style="font-weight:700;color:#2d2747;font-size:0.85em;margin-bottom:7px;">📈 RSI <span style="font-weight:400;color:#718096;font-size:0.9em;">(14일)</span>' +
+            ' <button type="button" title="RSI 설명 보기" aria-label="RSI 설명 보기" onclick="var h=document.getElementById(\'rbRsiHelp\');h.style.display=h.style.display===\'none\'?\'block\':\'none\';"' +
+            ' style="width:17px;height:17px;padding:0;margin-left:3px;border-radius:50%;border:1px solid #b9aef0;background:#fff;color:#7c6ce0;font-size:0.78em;font-weight:700;line-height:1;cursor:pointer;vertical-align:1px;">?</button></div>' +
+          '<div id="rbRsiHelp" style="display:none;background:#fffdf5;border:1px solid #f3e8c4;border-radius:7px;padding:8px 10px;margin-bottom:8px;font-size:0.76em;line-height:1.55;color:#4a5568;">' +
+            '<b style="color:#2d2747;">RSI(상대강도지수)</b>는 최근 14거래일 동안 오른 폭과 내린 폭을 비교해 0~100으로 나타낸 값입니다. 오른 날이 많고 폭이 클수록 100에, 내린 날이 많을수록 0에 가까워집니다.' +
+            '<div style="margin-top:5px;"><b style="color:#c53030;">70 이상 · 과매수</b> — 단기간에 많이 올라 쉬어 가거나 되돌릴 수 있는 구간</div>' +
+            '<div><b style="color:#6b46c1;">30~70 · 중립</b> — 뚜렷한 쏠림이 없는 구간</div>' +
+            '<div><b style="color:#2b6cb0;">30 이하 · 과매도</b> — 단기간에 많이 내려 반등할 수 있는 구간</div>' +
+            '<div style="margin-top:5px;"><b style="color:#2d2747;">52W RSI</b>는 지난 1년간 RSI가 움직인 모습입니다. 점선이 30·70 기준선입니다.</div>' +
+            '<div style="margin-top:5px;color:#718096;">일봉 종가 기준(와일더 방식)입니다. 강한 추세에서는 70 위·30 아래에 오래 머물 수 있어, 이 값만으로 매매 시점을 판단하기는 어렵습니다.</div>' +
+          '</div>' +
           '<div style="background:#f5f3ff;border-radius:7px;padding:8px 10px 6px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
               '<span style="font-size:1.15rem;font-weight:700;color:' + ri.col + ';">' + Number(d.rsi).toFixed(1) + '</span>' +
