@@ -9761,6 +9761,24 @@
     renderRebalanceTable();
     var btn = document.getElementById('rbSaveBtn');
     if (btn) btn.style.display = 'inline-block';
+    rbFetchQuote(newItem);
+  }
+
+  /** 방금 추가해 아직 시트에 없는 종목의 현재가·52주·배당 값을 받아 행에 채운다 */
+  function rbFetchQuote(item) {
+    if (!item || !item.ticker || item.ticker === 'CASH') return;
+    fetch('/api/rebalancing', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ owner: currentOwner, region: item.region, quoteTickers: [item.ticker] })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      var q = d && d.items && d.items[0];
+      if (!q || rbSheetItems.indexOf(item) < 0) return;   // 그 사이 지웠거나 화면을 다시 불러옴
+      ['currentPrice', 'divPerShare', 'taxBaseTtm', 'taxBaseRatio', 'weekHigh52', 'weekLow52', 'assetClass'].forEach(function(k) {
+        if (k === 'currentPrice' && item.currentPrice > 0) return;   // 보유 종목은 포트폴리오 현재가 유지
+        if (q[k] !== undefined) item[k] = q[k];
+      });
+      renderRebalanceTable();
+    }).catch(function() {});
   }
 
   function buildPortfolioMap(portData) {

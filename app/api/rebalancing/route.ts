@@ -11,6 +11,8 @@ const REBALANCING_SHEET_NAME = 'Rebalancing';
  * Body: { owner, region?, account? }
  *   account를 주면 그 계좌 행(Account 열 = 계좌명)을 돌려주고, 없으면 계좌가 빈 '공통' 행을 돌려준다.
  *   응답 source: 'account'(계좌 목표) | 'shared'(공통 목표로 대신) | 'none'
+ *   quoteTickers를 주면 시트 행 대신 그 티커들의 시세·배당·52주 값만 돌려준다
+ *   (화면에서 방금 추가해 아직 시트에 없는 종목용, source: 'quote').
  * Returns: { items: Array<{ region, ticker, name, divCycle, divCount, targetPct, currentPrice }> }
  *
  * Rebalancing 시트 구조 (헤더 행):
@@ -18,14 +20,17 @@ const REBALANCING_SHEET_NAME = 'Rebalancing';
  */
 export async function POST(req: NextRequest) {
   try {
-    const { owner, region, account } = await req.json().catch(() => ({}));
+    const { owner, region, account, quoteTickers } = await req.json().catch(() => ({}));
     const acct = String(account ?? '').trim();
     if (!owner) return NextResponse.json({ error: 'owner 필요' }, { status: 400 });
 
     const spreadsheetId = getOwnerSheetId(owner);
-    const data = await getSheetValues(spreadsheetId, REBALANCING_SHEET_NAME);
+    const quoteOnly: string[] | null = Array.isArray(quoteTickers)
+      ? quoteTickers.map((t: any) => String(t ?? '').trim().toUpperCase()).filter(Boolean).slice(0, 30)
+      : null;
+    const data = quoteOnly ? [[]] : await getSheetValues(spreadsheetId, REBALANCING_SHEET_NAME);
 
-    if (!data || data.length < 2) return NextResponse.json({ items: [], source: 'none' });
+    if (!quoteOnly && (!data || data.length < 2)) return NextResponse.json({ items: [], source: 'none' });
 
     const headers = data[0].map((h: any) => String(h ?? '').trim());
     const rows    = data.slice(1);
@@ -53,7 +58,9 @@ export async function POST(req: NextRequest) {
     // 계좌 목표가 있으면 그것, 없으면 공통(계좌 빈칸) 목표
     const own = acct ? inScope.filter((r: any[]) => rowAcct(r) === acct) : [];
     const source = own.length ? 'account' : 'shared';
-    const filtered = (own.length ? own : inScope.filter((r: any[]) => rowAcct(r) === ''))
+    const filtered = quoteOnly
+      ? quoteOnly.map(ticker => ({ region: String(region ?? ''), account: acct, ticker, name: '', divCycle: '', divCount: 0, targetPct: 0 }))
+      : (own.length ? own : inScope.filter((r: any[]) => rowAcct(r) === ''))
       .map((r: any[]) => {
         const rawW = wgtIdx !== -1 ? r[wgtIdx] : 0;
         let numW: number;
@@ -107,7 +114,7 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ items, source: items.length ? source : 'none' });
+    return NextResponse.json({ items, source: quoteOnly ? 'quote' : items.length ? source : 'none' });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
