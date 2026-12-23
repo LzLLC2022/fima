@@ -14009,9 +14009,9 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
   }
 
   function pfxSum(rows) {
-    var s = { mv: 0, cost: 0, pnl: 0, div: 0, tr: 0, contrib: 0, weight: 0, pnlFX: 0, divFX: 0, trFX: 0, cur: null };
+    var s = { mv: 0, cost: 0, pnl: 0, div: 0, tr: 0, contrib: 0, weight: 0, mvFX: 0, pnlFX: 0, divFX: 0, trFX: 0, cur: null };
     // 현지 통화 합계: 묶음 안 종목이 모두 같은 외화일 때만 cur가 정해진다(섞이면 '')
-    rows.forEach(function(r) { var c = r.currency || 'KRW'; s.cur = s.cur === null ? c : (s.cur === c ? c : ''); s.pnlFX += r.pnlFX || 0; s.divFX += r.divFX || 0; s.trFX += r.totalReturnFX || 0; });
+    rows.forEach(function(r) { var c = r.currency || 'KRW'; s.cur = s.cur === null ? c : (s.cur === c ? c : ''); s.mvFX += r.marketValueFX || 0; s.pnlFX += r.pnlFX || 0; s.divFX += r.divFX || 0; s.trFX += r.totalReturnFX || 0; });
     if (s.cur === 'KRW') s.cur = '';
     rows.forEach(function(r) { s.mv += r.marketValue || 0; s.cost += r.purchaseAmt || 0; s.pnl += r.pnl || 0; s.div += r.divKRW || 0; s.tr += r.totalReturnKRW || 0; s.contrib += r.contribution || 0; s.weight += r.weight || 0; });
     return s;
@@ -14074,7 +14074,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
       if (pfxState.group !== 'none') {
         var gs = pfxSum(g), gp = gs.cost > 0 ? gs.tr / gs.cost * 100 : 0;
         body += '<tr class="pfx-grp"><td class="l">' + pfxEsc(k) + ' <span style="color:#a0aec0;font-weight:400;">(' + g.length + ')</span></td>'
-          + '<td>' + gs.weight.toFixed(1) + '%</td><td>' + pfxWon(gs.mv) + '</td><td>' + pfxSigned(gs.pnl) + pfxFxSub(gs.pnlFX, gs.cur, true) + '</td><td style="color:#2f855a;">' + pfxWon(gs.div) + pfxFxSub(gs.divFX, gs.cur) + '</td>'
+          + '<td>' + gs.weight.toFixed(1) + '%</td><td>' + pfxWon(gs.mv) + pfxFxSub(gs.mvFX, gs.cur) + '</td><td>' + pfxSigned(gs.pnl) + pfxFxSub(gs.pnlFX, gs.cur, true) + '</td><td style="color:#2f855a;">' + pfxWon(gs.div) + pfxFxSub(gs.divFX, gs.cur) + '</td>'
           + '<td>' + pfxSigned(gs.tr) + pfxFxSub(gs.trFX, gs.cur, true) + '<div class="sub" style="color:' + pfxColor(gp) + ';">' + pfxPct(gp) + '</div></td>'
           + '<td>' + (g.some(function(r) { return r.contribution !== null && r.contribution !== undefined; }) ? gs.contrib.toFixed(1) + '%' : '-') + '</td><td></td></tr>';
       }
@@ -14082,7 +14082,7 @@ if (typeof window.origSwitchTabLab4 === 'undefined') {
     });
     if (!shown.length) body = '<tr><td colspan="8" class="pfx-empty">조건에 맞는 종목이 없습니다.</td></tr>';
     var T = pfxSum(shown), tp = T.cost > 0 ? T.tr / T.cost * 100 : 0;
-    var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + '</td><td>' + pfxSigned(T.pnl) + pfxFxSub(T.pnlFX, T.cur, true)
+    var foot = '<tr class="pfx-total"><td class="l">합계 ' + (pfxState.filter !== 'all' ? '(필터 적용)' : '') + '</td><td>' + T.weight.toFixed(1) + '%</td><td>' + pfxWon(T.mv) + pfxFxSub(T.mvFX, T.cur) + '</td><td>' + pfxSigned(T.pnl) + pfxFxSub(T.pnlFX, T.cur, true)
       + '</td><td style="color:#2f855a;">' + pfxWon(T.div) + pfxFxSub(T.divFX, T.cur) + '</td><td>' + pfxSigned(T.tr) + pfxFxSub(T.trFX, T.cur, true) + '<div class="sub" style="color:' + pfxColor(tp) + ';">' + pfxPct(tp) + '</div></td><td></td><td></td></tr>';
     var tw = document.getElementById('pfxTable');
     tw.style.setProperty('--pfxw', Math.max(240, tw.clientWidth - 26) + 'px');   // 펼침 내용은 보이는 폭에 맞춤
