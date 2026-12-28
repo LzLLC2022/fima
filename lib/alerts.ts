@@ -10,7 +10,7 @@
  *   red    단일 종목 집중     한 종목이 그 계좌 자산의 20% 이상
  *   yellow 현금 과다·부족     계좌·지역 현금 비중이 목표 ±10%p 밖
  *                             목표 = ② Rebalancing CASH 행 → ① Targets 현금 → Master TargetCashPct → 없으면 25% 초과
- *   yellow 목표비중 이탈      계좌·지역 종목 목표(Rebalancing, 계좌 행 없으면 공통 행) 대비 ±5%p 밖(계좌·지역당 1건)
+ *   yellow 목표비중 이탈      보유 종목이 계좌·지역 종목 목표(Rebalancing, 계좌 행 없으면 공통 행) 대비 ±5%p 밖(계좌·지역당 1건, 미보유 종목 제외)
  *                             현재비중 = 계좌·지역 보유 평가액 + 그 지역 현금 기준(리밸런싱 ② 표와 같음)
  *   ── 종목 알림 ──
  *   red    손절가 도달        현재가 ≤ Holdings.StopPrice
@@ -159,10 +159,10 @@ export function evaluateAlerts(input: {
 
       // 3) 목표비중 이탈 — 종목만(현금은 2번에서)
       const mvOf = (t: string) => inRegion.filter(i => normT(i.ticker) === normT(t)).reduce((s, i) => s + (i.marketValue || 0), 0);
-      // 공통 목표를 빌려 쓸 때는 이 계좌가 보유한 종목만 본다(보유하지 않은 공통 목표 종목은 이 계좌의 계획이 아님).
-      // 계좌 자체 목표라면 미보유 종목도 '목표 대비 부족'으로 알린다.
+      // 이 계좌·지역에 보유한 종목만 본다. 목표에만 있고 보유하지 않은 종목은 '이탈'이 아니라
+      // 앞으로 살 종목이므로 리밸런싱 화면(주문 목록)에서 다룬다 — 계좌 목표든 공통 목표든 같다.
       const borrowed = !own.length && !!ak;
-      const stockTg = tg.filter(r => normT(r.ticker) !== 'CASH' && (!borrowed || mvOf(r.ticker) > 0));
+      const stockTg = tg.filter(r => normT(r.ticker) !== 'CASH' && mvOf(r.ticker) > 0);
       if (!stockTg.length) continue;
       const off = stockTg.map(r => ({ r, cur: mvOf(r.ticker) / total * 100 }))
         .map(x => ({ ...x, diff: x.cur - x.r.targetPct }))
