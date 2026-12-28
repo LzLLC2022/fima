@@ -1,6 +1,6 @@
 # CodeGuide - fima (FiMa-Inv 투자 관리)
 
-> **최종 갱신: 2026-12-17** — 메뉴 개편 1~3단계(8개 탭, 점검 알림, 성과·배당·연금·리밸런싱 개편), 리밸런싱 현금 행·포트폴리오 최근 매매 반영.
+> **최종 갱신: 2026-12-28** — 목표비중 이탈 알림에서 미보유 종목 제외, 종목 상세 팝업(RSI·여러 화면에서 열기), 통합 보유표 현지 통화 금액, 리밸런싱 추가 종목 시세 반영.
 > 개편 계획은 [docs/fima_메뉴개편_상세기획서.md](docs/fima_메뉴개편_상세기획서.md), 날짜별 작업 기록은 [docs/work-history/](docs/work-history/)에 있습니다.
 
 > 2026-05-26 변경: bookkeeping 백엔드가 [bookkeeping 저장소](https://github.com/LzLLC2022/bookkeeping)로 분리되었습니다.
@@ -155,7 +155,7 @@ fima/
 | `assetClass.ts` | 45 | `ASSET_CLASSES`(현금·성장주·지수·인컴·커버드콜·채권), `defaultAssetClass(name, ticker, assetType)` 이름·티커 기반 기본 분류 |
 | `holdings.ts` | 88 | Holdings 시트 `readHoldings`, `writeHoldings`, `resolveAssetClass`(시트 값 → 없으면 기본 분류) |
 | `alertSettings.ts` | 105 | Master 끝 열 기준값 `readAlertSettings`/`writeAlertSettings`, `DEFAULT_ALERT_SETTINGS` |
-| `alerts.ts` | 207 | ★ `evaluateAlerts(...)` 규칙 엔진(순수 함수), `dayChange`, `SEVERITY_ORDER` |
+| `alerts.ts` | 262 | ★ `evaluateAlerts(...)` 규칙 엔진(순수 함수), `dayChange`, `SEVERITY_ORDER` |
 | `exDividend.ts` | 42 | `estimateNextExDiv` — 지난 배당락 간격 중앙값으로 다음 배당락 추정, `businessDaysBetween` |
 | `alertState.ts` | 74 | `_AlertState` 탭 — 변동 알림 중복 억제, 매수 희망가 알림 1회(`BUY:티커`) |
 | `telegram.ts` | 128 | `getOwnerTelegramSettings`, `sendTelegram` |
@@ -183,7 +183,8 @@ fima/
 | `POST /api/performance/precompute` | cron 전용. 모든 Owner의 일별 평가액을 `_PerfDaily`에 저장 |
 | `POST /api/dividends` | 받은 배당 요약(`thisYearGross`, `last12*`), `expectedAnnualKRW`, `calendar`, `quality`, `payUntil` |
 | `GET/POST /api/pension-settings` | Master의 `NpsStartYear`·`NpsStartMonth`·`NpsMonthlyAmt`·`NpsInflationPct`·`PensionTargetMonthly`·`PensionDivGrowthPct`·`PensionAnnualContrib`·`PensionWithdrawYear`·`PensionInflationPct`·`DivTargetMonthly` |
-| `POST /api/rebalancing` | 각 종목에 `assetClass` 추가 (CASH → 현금) |
+| `POST /api/rebalancing` | 각 종목에 `assetClass` 추가 (CASH → 현금). `quoteTickers[]`(최대 30개)를 주면 Rebalancing 시트를 읽지 않고 그 티커들의 시세·배당·52주만 `source: 'quote'`로 반환 |
+| `POST /api/stock-info` | 종목 상세 팝업·관심종목용. `rsi`(최신 RSI 14일, 데이터 부족이면 `null`), `rsi52`(최근 52주 일별 RSI 배열) 추가 |
 | `GET/POST /api/rebalancing/targets` | 자산군 목표·밴드, `action:'save'` |
 | `POST /api/watchlist` | 각 종목에 `buyPrice`, `memo`, `ttmDiv`(최근 12개월 주당 배당), `divYield`(%) |
 | `POST /api/watchlist/save` | `updateItems`로 매수 희망가·메모 저장 |
@@ -198,11 +199,12 @@ fima/
 |---|---|
 | 새 화면 전환 | `?v2` 처리(`localStorage.fimaV2`), `applyV2Layout()` — 블록을 시장·배당·연금·거래 탭으로 옮김, `switchTab(tab)` 감싸기(맨 마지막 감싸기에서 탭별 로딩) |
 | 홈 | `loadHome`, `renderHome`, `homeAlertGo`/`homeAlertHide`(7일 숨김), `loadHomeMarketLine`(KOSPI·S&P500·NASDAQ100·USD/KRW·공포탐욕 — 지수는 `list` 배열에 `[이름, 야후 티커]`로 추가) |
-| 포트폴리오 | `#pfxCard`, `pfx*` 함수(통합 보유표·묶음·정렬·필터·행 펼침), `openHoldingsModal`(자산군 분류). 행 펼침 '최근 매매'는 `pfxLoadTrades(ticker, account)` — **Buy·Sell만** 최근 5건, 조회 조건의 계좌(계좌별 묶음이면 그 행의 `_account`)로 거름, 캐시 키 `티커|계좌` |
+| 포트폴리오 | `#pfxCard`, `pfx*` 함수(통합 보유표·묶음·정렬·필터·행 펼침), `openHoldingsModal`(자산군 분류). 행 펼침 '최근 매매'는 `pfxLoadTrades(ticker, account)` — **Buy·Sell만** 최근 5건, 조회 조건의 계좌(계좌별 묶음이면 그 행의 `_account`)로 거름, 캐시 키 `티커|계좌`. 외화 금액은 `pfxFxSub(v, cur, signed)`가 원화 아래에 붙임(6-15) |
 | 성과 | `pv2Load`, `pv2SetPeriod`, `pv2Render`, `pv2RenderChart`, `pv2RenderFlow`, `pv2LoadContrib` |
 | 배당·연금 | `incLoad`, `incRender`, `incSetTarget`, `incToggleMonth`, `pensionSrvLoad`/`pensionSrvSave` |
 | 리밸런싱 | ② 표 `renderRebalanceTable`/`recalcRebalance`/`saveRbTargets`(기존 코드, 현금 행은 `rbEnsureCashItem`·`rbCashActHtml`), `rbx*` — `rbxRegionData`(계좌·지역 보유·현금), `rbxLoadTargets`, `rbxRender`(①·③), `rbxRenderOrders`(④ 주문 목록) |
-| 관심종목 | `loadWatchlistData`, `renderWatchlist`, `wlBuyCell`, `openWlEdit`/`saveWlEdit` |
+| 관심종목 | `loadWatchlistData`, `renderWatchlist`, `wlBuyCell`, `wlRsiCellHtml`, `openWlEdit`/`saveWlEdit` |
+| 종목 상세 팝업 | `showStockDetail(ticker, event)`, `stkLink(ticker, innerHtml)`(누르면 팝업이 열리는 링크), `rsiInfo`(색·상태), `rsiLineChart`(52W RSI) — 6-15 참고 |
 | 계좌 선택 | 홈 `#homeFilter`, 성과 `#perfFilter`, 배당 `#incFilter` — `v2SetPfAccount(v)`가 성과·배당 두 탭을 함께 바꿈 |
 
 > 새 JS는 `// 최종 switchTab 감싸기(기존 감싸기들 다음)` 주석 앞에, 새 CSS는 `/* ── 3단계 묶음 J: 배당·연금 ── */` 앞에 넣어 왔습니다.
@@ -439,6 +441,13 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 | 배당락 예상 | `estimateNextExDiv` — 3영업일 이내 |
 | 52주 저점 근처 | 52주 범위 하위권 |
 
+**목표비중 이탈에서 미보유 종목을 빼는 이유**(2026-12-28): 목표에만 있고 보유하지 않은 종목은 벗어난 것이 아니라 앞으로 살 종목이라, 홈이 아니라 리밸런싱 ④ 주문 목록에서 다룹니다. 알림 문구로 어떤 목표를 썼는지 구분할 수 있습니다.
+
+| 알림 문구 | 사용한 목표 |
+|---|---|
+| `(허용 ±5%p, 공통 목표 기준)` | 계좌 목표가 없어 공통 행(Account 빈칸)을 빌려 씀 |
+| `(허용 ±5%p)` | 그 계좌에 저장된 목표 |
+
 비중 알림(집중·현금·이탈)은 계좌마다 운영 목표가 달라 **계좌별로** 계산합니다(2026-12-17). 홈에서 계좌를 고르면 그 계좌만, '전체'면 Master `Account` 열의 계좌마다 `/api/portfolio`를 부릅니다. 이때 바디에 `_memo`(점검 실행 id)를 넘겨 Ledger·Master·Holdings·시세·환율을 2분간 재사용합니다(일반 화면 요청은 메모 없음). 알림 id·제목에 계좌명이 들어가며(`drift:연금:KOREA`), 홈에서 누르면 리밸런싱의 그 계좌·지역이 선택됩니다.
 
 - 홈 계좌 선택 시 `account`를 보내 그 계좌만 점검합니다(텔레그램 일일 리포트는 항상 전체).
@@ -488,13 +497,26 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 **계좌별 종목 목표**: `/api/rebalancing`은 `{owner, region, account}`를 받아 그 계좌 행을 주고, 없으면 공통 행을 `source: 'shared'`로 줍니다. 화면은 공통 목표를 보여 줄 때 안내를 띄우고, 💾 저장하면 표 전체를 그 계좌 행으로 새로 추가합니다(공통 행은 그대로). `/api/rebalancing/save`의 수정·삭제는 요청의 `region`·`account`가 같은 행만 찾고, Account 열이 없으면 헤더 끝에 만듭니다.
 
-> 홈 '목표비중 이탈'·'현금' 알림([lib/alerts.ts](lib/alerts.ts))도 같은 기준(계좌·지역 보유 평가액 + 그 지역 현금)이고, 계좌별로 계산합니다(6-10 참고).
+> 홈 '목표비중 이탈'·'현금' 알림([lib/alerts.ts](lib/alerts.ts))도 같은 기준(계좌·지역 보유 평가액 + 그 지역 현금)이고, 계좌별로 계산합니다(6-10 참고). 단, 이탈 알림은 보유 종목만 보므로 ②·④에 보이는 미보유 종목이 홈에는 나오지 않습니다.
+
+**방금 추가한 종목의 시세**: 종목을 추가한 직후에는 시트에 없어 현재가·52주·배당이 비므로, `rbFetchQuote(item)`가 `quoteTickers`로 바로 조회해 행에 채웁니다. 이미 현재가가 있는 보유 종목은 포트폴리오 현재가를 그대로 둡니다.
 
 ### 6-14. 관심종목 열 (3단계 L)
 
 `/api/watchlist`가 종목마다 `quoteForTicker`(현재가·52주) + `fetchDivEvents`(채권 ISIN 제외)를 병렬 호출합니다.
 - 52주 위치 = `(price − low) / (high − low)`, 고점 대비 = `price / high − 1`.
 - 배당률 = 최근 365일 배당 합계(`ttmDiv`) ÷ 현재가. 특별배당 포함. 50% 초과는 `divYieldWarn()`이 ⚠️ 표시.
+- RSI 열은 `/api/stock-info` 응답의 `rsi`로 채웁니다(6-15).
+
+### 6-15. 종목 상세 팝업·RSI·현지 통화 표시 (2026-12-21~23)
+
+**팝업 열기**: 화면에서 종목명이나 티커를 `stkLink(ticker, innerHtml)`로 감싸면 누를 때 `showStockDetail`이 열립니다. 클릭이 행 펼침으로 번지지 않게 `stopPropagation`을 함께 합니다. 포트폴리오 통합 보유표, 성과의 종목별 기여, 배당 캘린더·배당의 질·월별 배당 표, 리밸런싱 ④ 주문 목록, 거래 조회에 붙어 있습니다. `innerHtml`은 그대로 출력되므로 종목명은 `pfxEsc()`로 이스케이프해서 넘기세요.
+
+**RSI** ([app/api/stock-info/route.ts](app/api/stock-info/route.ts)):
+- `calcRsi`(최신 값), `calcRsiSeries`(52주 시계열) — 일봉 종가, 14일, 와일더 방식. 시계열은 52주 이전 데이터부터 계산해 첫 값부터 안정적입니다.
+- 70 이상 과매수, 30 이하 과매도. 기준과 색은 `rsiInfo()` 한 곳에서 정하지만, 팝업 게이지·차트의 30·70 선과 `?` 설명 문구는 따로 적혀 있으니 기준을 바꿀 때 함께 고치세요.
+
+**통합 보유표의 현지 통화**: 평가금액·손익·배당·총수익의 원화 아래에 외화 금액을 표시합니다. 묶음·합계 줄은 안의 종목이 **모두 같은 외화일 때만** 표시하고, 통화가 섞이거나 원화면 표시하지 않습니다.
 
 ---
 
@@ -624,6 +646,7 @@ README의 'Account Owner 추가 방법' 참고. 요약: `OWNER_CONFIG`에 추가
 | **main에 올렸는데 운영이 그대로 (Vercel 'success')** | dev 푸시로 같은 커밋의 Preview 배포만 생기고 main 푸시의 Production 배포가 안 만들어지는 경우가 있음(2026-12-17, 5b37b9e). GitHub API `repos/<저장소>/deployments`에서 해당 커밋에 `Production`이 있는지 확인 → 없으면 빈 커밋(`git commit --allow-empty`)을 dev → main으로 올려 다시 배포. 배포 확인은 새 코드에만 있는 문자열을 `curl`로 찾기 |
 | **배당·분할 행이 '0주 0'으로 보임** | Ledger의 Dividend 행은 금액이 Dividend 열에 있고 Quantity·Price가 빔. 거래 목록을 보여 줄 때 거래 유형별로 열을 고르거나, 매매만 보여 줄 곳은 Buy·Sell로 거르기 |
 | **리밸런싱 현재비중이 화면마다 다름** | 분모가 '종목 평가액만'인지 '종목 + 현금'인지, 계좌를 나눴는지 확인. 리밸런싱 ②·③·④와 홈 비중 알림 모두 계좌·지역별, 현금 포함(2026-12-17 통일) |
+| **보유하지 않은 종목이 목표비중 이탈로 뜸** | 2026-12-28 수정. 공통 목표를 빌려 쓰는 경우만 고쳐 계좌 목표에서는 계속 뜨던 사례 → `evaluateAlerts` 3)에서 목표 출처와 관계없이 보유 종목만 비교. 다시 생기면 알림 문구에 '공통 목표 기준'이 있는지부터 확인(6-10) |
 
 ---
 
