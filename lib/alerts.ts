@@ -130,7 +130,8 @@ export function evaluateAlerts(input: {
       let tg = own;
       if (!tg.length) {
         const shared = tgAll.filter(r => U(r.region) === region && !(r.account || ''));
-        const holdsAny = shared.some(r => normT(r.ticker) !== 'CASH' && inRegion.some(i => normT(i.ticker) === normT(r.ticker)));
+        // 목표 0%인 행만 겹치는 것은 '공통 목표를 따르는 계좌'로 보지 않는다
+        const holdsAny = shared.some(r => normT(r.ticker) !== 'CASH' && (r.targetPct || 0) > 0 && inRegion.some(i => normT(i.ticker) === normT(r.ticker)));
         tg = holdsAny || !ak ? shared : [];
       }
       if (tg.reduce((s, r) => s + (r.targetPct || 0), 0) <= 0) tg = [];
@@ -157,16 +158,19 @@ export function evaluateAlerts(input: {
       }
 
       // 3) 목표비중 이탈 — 종목만(현금은 2번에서)
-      const stockTg = tg.filter(r => normT(r.ticker) !== 'CASH');
-      if (!stockTg.length) continue;
       const mvOf = (t: string) => inRegion.filter(i => normT(i.ticker) === normT(t)).reduce((s, i) => s + (i.marketValue || 0), 0);
+      // 공통 목표를 빌려 쓸 때는 이 계좌가 보유한 종목만 본다(보유하지 않은 공통 목표 종목은 이 계좌의 계획이 아님).
+      // 계좌 자체 목표라면 미보유 종목도 '목표 대비 부족'으로 알린다.
+      const borrowed = !own.length && !!ak;
+      const stockTg = tg.filter(r => normT(r.ticker) !== 'CASH' && (!borrowed || mvOf(r.ticker) > 0));
+      if (!stockTg.length) continue;
       const off = stockTg.map(r => ({ r, cur: mvOf(r.ticker) / total * 100 }))
         .map(x => ({ ...x, diff: x.cur - x.r.targetPct }))
         .filter(x => Math.abs(x.diff) > settings.driftBandPct)
         .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
       if (!off.length) continue;
       const top = off.slice(0, 3).map(x => `${x.r.name || x.r.ticker} ${x.diff > 0 ? '+' : ''}${pct1(x.diff)}%p`).join(', ');
-      const shared = !own.length && !!ak;
+      const shared = borrowed;
       out.push({ id: `drift:${idp}${region}`, rule: 'drift', label: '이탈', severity: 'yellow', account: ak || undefined, region, target: 'rebalance', score: Math.abs(off[0].diff),
         tickers: off.map(x => normT(x.r.ticker)),
         title: `${pre}${region} 목표비중 이탈 ${off.length}종목`,
