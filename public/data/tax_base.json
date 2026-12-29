@@ -389,6 +389,10 @@
       "202611": {
         "dividend": 97,
         "taxBase": 0
+      },
+      "202612": {
+        "dividend": 97,
+        "taxBase": 0
       }
     }
   },
@@ -619,6 +623,10 @@
       "202611": {
         "dividend": 140,
         "taxBase": 0
+      },
+      "202612": {
+        "dividend": 122,
+        "taxBase": 0
       }
     }
   },
@@ -817,6 +825,10 @@
       "202611": {
         "dividend": 125,
         "taxBase": 22
+      },
+      "202612": {
+        "dividend": 124,
+        "taxBase": 0
       }
     }
   },
