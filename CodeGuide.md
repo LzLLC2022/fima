@@ -188,7 +188,8 @@ fima/
 | `GET/POST /api/pension-settings` | Master의 `NpsStartYear`·`NpsStartMonth`·`NpsMonthlyAmt`·`NpsInflationPct`·`PensionTargetMonthly`·`PensionDivGrowthPct`·`PensionAnnualContrib`·`PensionWithdrawYear`·`PensionInflationPct`·`DivTargetMonthly` |
 | `POST /api/rebalancing` | 각 종목에 `assetClass` 추가 (CASH → 현금). `quoteTickers[]`(최대 30개)를 주면 Rebalancing 시트를 읽지 않고 그 티커들의 시세·배당·52주만 `source: 'quote'`로 반환 |
 | `POST /api/stock-info` | 종목 상세 팝업·관심종목용. `rsi`(최신 RSI 14일, 데이터 부족이면 `null`), `rsi52`(최근 52주 일별 RSI 배열) 추가 |
-| `POST /api/tax-base/recollect` | `{ticker}` → 운용사에서 과세표준액을 다시 수집해 `_TaxBase`에 저장하고 `months`, `saved` 반환. 종목 상세 팝업의 '다시 수집' 버튼이 호출. 서울 리전(`icn1`) 지정 |
+| `POST /api/tax-base/recollect` | `{ticker}` → 운용사에서 과세표준액을 다시 수집해 `_TaxBase`에 저장하고 `months`, `saved` 반환. 종목 상세 팝업의 '다시 수집' 버튼이 호출 |
+| `GET /api/tax-base/source` | `?ticker=` → 운용사 조회만(저장 없음). 해외 접속 차단 때문에 서울(`icn1`) **Edge 함수**로 실행하며 `recollect`가 내부 호출. 오류에 502·504를 쓰면 Cloudflare가 자체 페이지로 바꾸므로 424 사용 |
 | `GET/POST /api/rebalancing/targets` | 자산군 목표·밴드, `action:'save'` |
 | `POST /api/watchlist` | 각 종목에 `buyPrice`, `memo`, `ttmDiv`(최근 12개월 주당 배당), `divYield`(%) |
 | `POST /api/watchlist/save` | `updateItems`로 매수 희망가·메모 저장 |

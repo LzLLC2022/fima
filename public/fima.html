@@ -10510,7 +10510,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker: ticker })
     })
-    .then(function(r) { return r.json(); })
+    .then(function(r) { return r.json().catch(function() { throw new Error('서버 오류(' + r.status + ')로 수집하지 못했습니다.'); }); })
     .then(function(res) {
       if (rbDetailData !== d) return; // 그 사이 팝업을 닫거나 다른 종목을 연 경우
       if (!res.success) throw new Error(res.error || '재수집에 실패했습니다.');
