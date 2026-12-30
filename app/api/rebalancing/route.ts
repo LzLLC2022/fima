@@ -101,6 +101,8 @@ export async function POST(req: NextRequest) {
       const fwdDivYield  = (recentDiv > 0 && divCount > 0 && currentPrice > 0)
         ? Math.round(recentDiv * divCount / currentPrice * 10000) / 100
         : 0;
+      // FWD 연간 주당배당금(화면의 예상 연배당 FWD 계산용)
+      const fwdDivPerShare = Math.round(recentDiv * divCount * 10000) / 10000;
       return {
         ...it,
         currentPrice,
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest) {
         weekHigh52:   hls[i].high || 0,
         weekLow52:    hls[i].low  || 0,
         fwdDivYield,
+        fwdDivPerShare,
         assetClass: it.ticker.toUpperCase() === 'CASH' ? '현금' : resolveAssetClass(holdingAttrs, { ticker: it.ticker, name: it.name }).assetClass,
       };
     });

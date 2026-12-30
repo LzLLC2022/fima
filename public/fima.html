@@ -2109,7 +2109,7 @@
                 <th style="padding:8px 10px;text-align:right;white-space:nowrap;">현재비중</th>
                 <th id="rbTgtPctTh" style="padding:8px 10px;text-align:right;white-space:nowrap;color:#6b5cc4;cursor:pointer;user-select:none;" onclick="toggleRbTgtSort()" title="목표비중 기준 정렬">목표비중 <span id="rbTgtSortIcon"></span></th>
                 <th style="padding:8px 10px;text-align:right;white-space:nowrap;">배분금액</th>
-                <th id="rbDivYieldTh" style="padding:8px 10px;text-align:right;white-space:nowrap;color:#276749;cursor:pointer;user-select:none;" onclick="toggleRbDivSort()" title="배당율 기준 정렬">예상 연배당 <span id="rbDivSortIcon"></span></th>
+                <th id="rbDivYieldTh" style="padding:8px 10px;text-align:right;white-space:nowrap;color:#276749;user-select:none;"><span id="rbDivModeLabel" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted;" onclick="toggleRbDivMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleRbDivMode();}" title="클릭하면 TTM(최근 12개월 배당) ↔ FWD(최근 1회 배당 × 연배당횟수) 전환">예상 연배당(TTM)</span> <span id="rbDivSortIcon" style="cursor:pointer;" onclick="toggleRbDivSort()" title="배당율 기준 정렬">⇅</span></th>
                 <th style="padding:8px 10px;text-align:center;white-space:nowrap;color:#7c6ce0;">매수/매도</th>
                 <th style="padding:8px 10px;text-align:center;white-space:nowrap;color:#4a5568;min-width:160px;">52주 차트</th>
               </tr>
@@ -9487,6 +9487,7 @@
   var rbTargetState   = {};   // { ticker: targetPct } 사용자 수정값 보존
   var rbLoaded        = false;
   var rbDivSortDir    = 0;    // 0=원본순, 1=배당율↓(내림), -1=배당율↑(오름)
+  var rbDivMode       = 'TTM'; // 예상 연배당 기준: 'TTM' 최근 12개월 배당 | 'FWD' 최근 1회 배당 × 연배당횟수
   var rbTgtSortDir    = 0;    // 0=원본순, 1=목표비중↓(내림), -1=목표비중↑(오름)
   var rbDeletedTickers = []; // 삭제 예정 ticker 목록 (저장 시 시트에서 행 삭제)
   var rbSource = 'none';      // 'account' 이 계좌 목표 | 'shared' 지역 공통 목표를 대신 보여 줌 | 'none'
@@ -9824,6 +9825,36 @@
       : '<span style="color:#c53030;font-weight:700;">확보 ' + fmt(d) + '</span><div style="font-size:0.78em;color:#c53030;">' + cur + ' · 매도로 마련</div>';
   }
 
+  /**
+   * 예상 연배당 계산에 쓸 연간 주당배당금 { dps, cur } — 표·합계·정렬·엑셀 공통, rbDivMode(TTM/FWD)를 따른다.
+   * p: buildPortfolioMap의 보유 정보(미보유면 undefined). FWD 자료가 없으면 TTM으로 대신하지 않고 0.
+   */
+  function rbDivPerShare(item, p) {
+    var baseCur = rbIsUSD ? 'USD' : 'KRW';
+    var liveCur = (p && p.currency) || baseCur;
+    if (rbDivMode === 'FWD') return { dps: item.fwdDivPerShare || 0, cur: liveCur };
+    if (item.divPerShare > 0) return { dps: item.divPerShare, cur: liveCur };
+    var hist = p && p.quantity > 0 ? ((rbIsUSD ? p.divFX : p.divKRW) || 0) : 0;
+    return { dps: hist > 0 ? hist / p.quantity : 0, cur: baseCur };
+  }
+
+  /** 예상 연배당 TTM ↔ FWD 전환. 저장 전에 입력한 목표비중은 그대로 둔다 */
+  function toggleRbDivMode() {
+    rbDivMode = rbDivMode === 'TTM' ? 'FWD' : 'TTM';
+    var label = document.getElementById('rbDivModeLabel');
+    if (label) label.textContent = '예상 연배당(' + rbDivMode + ')';
+    if (!rbPortfolioData || !rbSheetItems.length) return;
+    if (rbDivSortDir === 0) { window.recalcRebalance(); return; }
+    // 배당율 정렬 중이면 순서가 바뀌므로 다시 그린다
+    document.querySelectorAll('.rb-tgt').forEach(function(inp) {
+      rbTargetState[inp.dataset.ticker] = parseFloat(inp.value) || 0;
+    });
+    var btn = document.getElementById('rbSaveBtn');
+    var btnDisplay = btn ? btn.style.display : '';
+    window.renderRebalanceTable();
+    if (btn) btn.style.display = btnDisplay;
+  }
+
   function renderRebalanceTable() {
     // 새 데이터 렌더 시 저장 버튼 숨김 (초기화 초기 상태)
     var _saveBtn = document.getElementById('rbSaveBtn');
@@ -9852,7 +9883,7 @@
 
     // ── 정렬 아이콘 갱신 (배당율 / 목표비중) ──
     var divSortIconEl = document.getElementById('rbDivSortIcon');
-    if (divSortIconEl) divSortIconEl.textContent = rbDivSortDir === 1 ? '▼' : rbDivSortDir === -1 ? '▲' : '';
+    if (divSortIconEl) divSortIconEl.textContent = rbDivSortDir === 1 ? '▼' : rbDivSortDir === -1 ? '▲' : '⇅';
     var tgtSortIconEl = document.getElementById('rbTgtSortIcon');
     if (tgtSortIconEl) tgtSortIconEl.textContent = rbTgtSortDir === 1 ? '▼' : rbTgtSortDir === -1 ? '▲' : '';
 
@@ -9860,8 +9891,7 @@
     var itemsWithYield = items.map(function(it) {
       var pos = portMap[it.ticker] || { currentPrice:0, quantity:0, divKRW:0, divFX:0, rate:rbExRate||1 };
       var lp = pos.currentPrice > 0 ? pos.currentPrice : (it.currentPrice || 0);
-      var dpa = it.divPerShare > 0 ? it.divPerShare
-              : (pos.quantity > 0 ? (rbIsUSD ? (pos.divFX||0) : (pos.divKRW||0)) / pos.quantity : 0);
+      var dpa = rbDivPerShare(it, portMap[it.ticker]).dps;
       var dy = (lp > 0 && dpa > 0) ? dpa / lp * 100 : 0;
       var tp = (rbTargetState[it.ticker] !== undefined) ? rbTargetState[it.ticker] : it.targetPct;
       return Object.assign({}, it, { _divYield: dy, _tgtPct: Number(tp) || 0 });
@@ -9957,15 +9987,9 @@
 
       // 예상 연배당 (기준통화)
       var estDiv = '-';
-      var divPerShareAnnual = 0;
-      var divSrc = baseCur;
-      if (item.divPerShare > 0) {
-        divPerShareAnnual = item.divPerShare;
-        divSrc = liveCur;
-      } else if (pos.quantity > 0) {
-        var histDiv = rbIsUSD ? (pos.divFX || 0) : (pos.divKRW || 0);
-        if (histDiv > 0) { divPerShareAnnual = histDiv / pos.quantity; divSrc = baseCur; }
-      }
+      var divInfo = rbDivPerShare(item, portMap[item.ticker]);
+      var divPerShareAnnual = divInfo.dps;
+      var divSrc = divInfo.cur;
       // 주당배당금 + 배당율 서브라인 (공통)
       var divSubLine = '';
       if (divPerShareAnnual > 0) {
@@ -10061,8 +10085,7 @@
       var tp = (rbTargetState[it.ticker] !== undefined) ? rbTargetState[it.ticker] : it.targetPct;
       var tb = rbAmountBase * tp / 100;
       var aq = lp > 0 ? (rbIsUSD ? Math.floor(tb/lp) : Math.floor(tb/(lp*lr))) : 0;
-      var dpa = it.divPerShare > 0 ? it.divPerShare
-              : (pos.quantity > 0 ? (rbIsUSD ? pos.divFX : pos.divKRW) / pos.quantity : 0);
+      var dpa = rbDivPerShare(it, portMap[it.ticker]).dps;
       var ed = (dpa > 0 && aq > 0 ? dpa * aq : 0);
       var tRatio = (it.taxBaseRatio !== undefined && it.taxBaseRatio !== null) ? it.taxBaseRatio : 100;
       totalTaxableDiv += ed * (tRatio / 100);
@@ -10302,10 +10325,9 @@
 
       // 예상 연배당 갱신
       if (estTd) {
-        var divPerShareCalc = rbIsUSD
-          ? ((pos.quantity > 0 && pos.divFX  > 0) ? pos.divFX  / pos.quantity : (item.divPerShare || 0))
-          : ((pos.quantity > 0 && pos.divKRW > 0) ? pos.divKRW / pos.quantity : (item.divPerShare || 0));
-        var rCur      = rbIsUSD ? 'USD' : 'KRW';
+        var rDivInfo  = rbDivPerShare(item, portMap[item.ticker]);
+        var divPerShareCalc = rDivInfo.dps;
+        var rCur      = rDivInfo.cur;
         var rLivePriceForYield = pos.currentPrice > 0 ? pos.currentPrice : (item.currentPrice || 0);
         // 주당배당금 + 배당율 서브라인
         var rSubLine = '';
@@ -10370,12 +10392,12 @@
         if (rbIsUSD) {
           var tB = rbAmountBase * tp / 100;
           aq  = lp > 0 ? Math.floor(tB / lp) : 0;
-          dps = (p.quantity > 0 && p.divFX > 0) ? p.divFX / p.quantity : (it.divPerShare || 0);
+          dps = rbDivPerShare(it, portMap[it.ticker]).dps;
           ed = (dps > 0 && aq > 0 ? dps * aq : 0);
         } else {
           var tK = rbAmountKRW * tp / 100;
           aq  = (lp > 0 && lr > 0) ? Math.floor(tK / (lp * lr)) : 0;
-          dps = (p.quantity > 0 && p.divKRW > 0) ? p.divKRW / p.quantity : (it.divPerShare || 0);
+          dps = rbDivPerShare(it, portMap[it.ticker]).dps;
           ed = (dps > 0 && aq > 0 ? Math.round(dps * aq) : 0);
         }
         var tRatio = (it.taxBaseRatio !== undefined && it.taxBaseRatio !== null) ? it.taxBaseRatio : 100;
@@ -10958,13 +10980,7 @@
       var ttmYield = (item.divPerShare > 0 && livePrice > 0)
         ? Math.round(item.divPerShare / livePrice * 10000) / 100 : 0;
 
-      var divPerShareAnnual = 0;
-      if (item.divPerShare > 0) {
-        divPerShareAnnual = item.divPerShare;
-      } else if (pos.quantity > 0) {
-        var histDiv = rbIsUSD ? (pos.divFX || 0) : (pos.divKRW || 0);
-        if (histDiv > 0) divPerShareAnnual = histDiv / pos.quantity;
-      }
+      var divPerShareAnnual = rbDivPerShare(item, portMap[item.ticker]).dps;
       var estDivTotal = (divPerShareAnnual > 0 && allocQty > 0)
         ? Math.round(divPerShareAnnual * allocQty * 100) / 100 : 0;
 
@@ -10983,7 +10999,7 @@
       row['거래금액(' + baseCur + ')']    = diffAmt > 0 ? Math.round(diffAmt) : 0;
       row['TTM배당율(%)']                 = ttmYield;
       row['FWD배당율(%)']                 = item.fwdDivYield || 0;
-      row['예상연배당(' + baseCur + ')']  = estDivTotal;
+      row['예상연배당 ' + rbDivMode + '(' + baseCur + ')'] = estDivTotal;
       return row;
     });
 

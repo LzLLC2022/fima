@@ -507,6 +507,8 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 **방금 추가한 종목의 시세**: 종목을 추가한 직후에는 시트에 없어 현재가·52주·배당이 비므로, `rbFetchQuote(item)`가 `quoteTickers`로 바로 조회해 행에 채웁니다. 이미 현재가가 있는 보유 종목은 포트폴리오 현재가를 그대로 둡니다.
 
+**예상 연배당 TTM/FWD**: 머리글을 누르면 `toggleRbDivMode()`가 `rbDivMode`를 바꿉니다(기본 TTM). 주당배당금은 표·재계산·합계·정렬·엑셀 모두 `rbDivPerShare()` 하나로 구합니다. FWD는 API의 `fwdDivPerShare`(최근 1회 배당 × Rebalancing 시트 연배당횟수)이며, 연배당횟수가 비어 있으면 '-'로 표시합니다.
+
 ### 6-14. 관심종목 열 (3단계 L)
 
 `/api/watchlist`가 종목마다 `quoteForTicker`(현재가·52주) + `fetchDivEvents`(채권 ISIN 제외)를 병렬 호출합니다.
