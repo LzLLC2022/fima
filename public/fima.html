@@ -3813,9 +3813,16 @@
   function curSfx(c) { return (!c || c === 'KRW') ? '' : ' ' + c; }
 
   // 비정상 배당률(50% 초과) 경고 아이콘 — 주가 급락으로 배당률이 부풀려진 경우
-  function divYieldWarn(pct) {
+  // item({ticker, divCycle})을 주면 아이콘을 눌렀을 때 종목 상세 팝업을 연다
+  var DIV_YIELD_WARN_TEXT = '배당률 50% 초과: 주가 급락으로 배당률이 부풀려졌을 수 있습니다. 배당이 지속될지 확인하세요.';
+  function divYieldWarn(pct, item) {
     if (!(pct > 50)) return '';
-    return ' <span title="배당률 50% 초과: 주가 급락으로 배당률이 부풀려졌을 수 있습니다. 배당이 지속될지 확인하세요." style="cursor:help;">⚠️</span>';
+    var esc = function(v) { return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+    var click = item && item.ticker
+      ? ' role="button" data-ticker="' + esc(item.ticker) + '" data-cycle="' + esc(item.divCycle) + '"' +
+        ' onclick="event.stopPropagation();showStockDetail(this.dataset.ticker,event,this.dataset.cycle)"'
+      : '';
+    return ' <span title="' + DIV_YIELD_WARN_TEXT + '" style="cursor:' + (click ? 'pointer' : 'help') + ';"' + click + '>⚠️</span>';
   }
 
   function applyFimaFlags() {
@@ -9778,7 +9785,7 @@
         if (k === 'currentPrice' && item.currentPrice > 0) return;   // 보유 종목은 포트폴리오 현재가 유지
         if (q[k] !== undefined) item[k] = q[k];
       });
-      renderRebalanceTable();
+      rbRerenderKeepSaveBtn();
     }).catch(function() {});
   }
 
@@ -9846,9 +9853,11 @@
     if (!rbPortfolioData || !rbSheetItems.length) return;
     if (rbDivSortDir === 0) { window.recalcRebalance(); return; }
     // 배당율 정렬 중이면 순서가 바뀌므로 다시 그린다
-    document.querySelectorAll('.rb-tgt').forEach(function(inp) {
-      rbTargetState[inp.dataset.ticker] = parseFloat(inp.value) || 0;
-    });
+    rbRerenderKeepSaveBtn();
+  }
+
+  /** 표를 다시 그리되 저장 전 변경이 있으면 💾 저장 버튼을 그대로 둔다 (입력값은 rbTargetState에 있음) */
+  function rbRerenderKeepSaveBtn() {
     var btn = document.getElementById('rbSaveBtn');
     var btnDisplay = btn ? btn.style.display : '';
     window.renderRebalanceTable();
@@ -9995,7 +10004,7 @@
       if (divPerShareAnnual > 0) {
         var dpaFmt    = fmtN(divPerShareAnnual, divPerShareAnnual < 10 ? 4 : divPerShareAnnual < 100 ? 2 : 0);
         var divYield  = livePrice > 0 ? (divPerShareAnnual / livePrice * 100) : 0;
-        var yieldStr  = divYield > 0 ? ' (' + divYield.toFixed(2) + '%' + divYieldWarn(divYield) + ')' : '';
+        var yieldStr  = divYield > 0 ? ' (' + divYield.toFixed(2) + '%' + divYieldWarn(divYield, item) + ')' : '';
         divSubLine = '<div style="font-size:0.8em;color:#718096;">' + dpaFmt + ' ' + divSrc + '/주' + yieldStr + '</div>';
       }
       if (divPerShareAnnual > 0 && allocQty > 0) {
@@ -10172,17 +10181,21 @@
     // 0 → 1(내림차순, 높은 배당율↓) → -1(오름차순, 낮은 배당율↑) → 0(원본) 순환
     rbDivSortDir = rbDivSortDir === 0 ? 1 : rbDivSortDir === 1 ? -1 : 0;
     rbTgtSortDir = 0;
-    renderRebalanceTable();
+    rbRerenderKeepSaveBtn();
   }
 
   function toggleRbTgtSort() {
     // 0 → 1(내림차순, 높은 목표비중↓) → -1(오름차순, 낮은 목표비중↑) → 0(원본) 순환
     rbTgtSortDir = rbTgtSortDir === 0 ? 1 : rbTgtSortDir === 1 ? -1 : 0;
     rbDivSortDir = 0;
-    renderRebalanceTable();
+    rbRerenderKeepSaveBtn();
   }
 
   function onRbTargetInput() {
+    // 정렬·종목 추가 등으로 표를 다시 그려도 입력값이 남도록 보관
+    document.querySelectorAll('.rb-tgt').forEach(function(inp) {
+      rbTargetState[inp.dataset.ticker] = parseFloat(inp.value) || 0;
+    });
     recalcRebalance();
     var btn = document.getElementById('rbSaveBtn');
     if (btn) btn.style.display = 'inline-block';
@@ -10334,7 +10347,7 @@
         if (divPerShareCalc > 0) {
           var rDpaFmt   = fmtN(divPerShareCalc, divPerShareCalc < 10 ? 4 : divPerShareCalc < 100 ? 2 : 0);
           var rYield    = rLivePriceForYield > 0 ? (divPerShareCalc / rLivePriceForYield * 100) : 0;
-          var rYieldStr = rYield > 0 ? ' (' + rYield.toFixed(2) + '%' + divYieldWarn(rYield) + ')' : '';
+          var rYieldStr = rYield > 0 ? ' (' + rYield.toFixed(2) + '%' + divYieldWarn(rYield, item) + ')' : '';
           rSubLine = '<div style="font-size:0.8em;color:#718096;">' + rDpaFmt + ' ' + rCur + '/주' + rYieldStr + '</div>';
         }
         if (divPerShareCalc > 0 && allocQty > 0) {
@@ -10469,7 +10482,8 @@
     var td = evt ? (evt.currentTarget || evt.target) : null;
     if (td) {
       var rect = td.getBoundingClientRect();
-      var popW = Math.min(640, window.innerWidth * 0.96);
+      popup.style.display = 'block';   // 실제 폭을 재려면 먼저 보여야 한다
+      var popW = popup.offsetWidth || Math.min(640, window.innerWidth * 0.96);
       var left = rect.left;
       // 오른쪽 잘림 방지
       if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
@@ -10828,6 +10842,9 @@
                     '(과세표준액 ' + fmtA(taxBaseTtm) + ' ' + cur + ' / ' + taxBaseRatio + '%)' +
                   '</div>'
                 : '')
+            : '') +
+          (Math.max(dv.ttmYield || 0, dv.fwdYield || 0) > 50
+            ? '<div style="color:#975a16;background:#fffaf0;border:1px solid #fbd38d;border-radius:5px;padding:5px 7px;line-height:1.45;">⚠️ ' + DIV_YIELD_WARN_TEXT + '</div>'
             : '') +
         '</div>';
 
