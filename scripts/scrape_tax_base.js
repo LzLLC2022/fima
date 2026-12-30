@@ -1,148 +1,19 @@
-const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 
 // 1. 대상 종목 맵핑 — 앱의 재수집 기능(lib/taxBaseCollect.ts)과 함께 쓴다
 const etfMap = require('../lib/tax_base_sources.json');
 
-async function scrapeProvider(page, ticker, info) {
-  try {
-    let result = {};
-    if (info.provider === 'PLUS') {
-      console.log(`[${ticker}] Fetching PLUS...`);
-      await page.goto(`https://www.plusetf.co.kr/product/detail?n=${info.id}`, { waitUntil: 'networkidle2' });
-      
-      result = await page.$$eval('#dividendListBody tr', trs => {
-        let data = {};
-        trs.forEach(tr => {
-          const tds = tr.querySelectorAll('td');
-          if (tds.length >= 4) {
-            let dateRaw = tds[0].innerText.trim();
-            let date = dateRaw.replace(/\./g, '').substring(0, 6);
-            let dividendStr = tds[2].innerText.trim().replace(/,/g, '');
-            let taxBaseStr = tds[3].innerText.trim().replace(/,/g, '');
-            
-            let dividend = parseInt(dividendStr, 10);
-            let taxBase = parseInt(taxBaseStr, 10);
-            if (date && !isNaN(taxBase) && !isNaN(dividend)) {
-              data[date] = { dividend, taxBase };
-            }
-          }
-        });
-        return data;
-      });
-      console.log(`[${ticker}] Extracted data:`, result);
+// 2. 수집 — GitHub Actions(해외 IP)에는 자료를 주지 않는 운용사가 있어 서울에서 도는
+//    /api/tax-base/source 를 거친다. 운용사별 처리는 lib/taxBaseCollect.ts 에 있다.
+const SOURCE_URL = 'https://fima.lim.kr/api/tax-base/source';
 
-    } else if (info.provider === 'KODEX') {
-      console.log(`[${ticker}] Fetching KODEX API...`);
-      if (info.id === 'TODO') return {};
-      const apiUrl = `https://m.samsungfund.com/api/v1/kodex/divid-info.do?id=${info.id}`;
-      try {
-        const response = await fetch(apiUrl);
-        const json = await response.json();
-        if (json && json.dividList) {
-          json.dividList.forEach(item => {
-             if (item.basicD && item.taxDividA && item.dividA) {
-               const date = item.basicD.substring(0, 6);
-               const taxBase = parseInt(item.taxDividA, 10);
-               const dividend = parseInt(item.dividA, 10);
-               if (!isNaN(taxBase) && !isNaN(dividend)) {
-                 result[date] = { dividend, taxBase };
-               }
-             }
-          });
-        }
-      } catch (err) {
-        throw new Error(`KODEX API Error: ${err.message}`);
-      }
-      console.log(`[${ticker}] Extracted data:`, result);
-      
-    } else if (info.provider === 'TIGER') {
-      console.log(`[${ticker}] Fetching TIGER API...`);
-      const apiUrl = `https://investments.miraeasset.com/tigeretf/ko/product/search/detail/refDivAjax.ajax`;
-      try {
-        for (let pageIdx = 1; pageIdx <= 3; pageIdx++) {
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `ksdFund=${info.isin}&pageIndex=${pageIdx}`
-          });
-          const html = await response.text();
-          if (!html || !html.includes('<tr')) break; // No more data
-          
-          const trs = html.split(/<\/tr>/i);
-          trs.forEach(tr => {
-            const tds = tr.match(/<td[^>]*>([\s\S]*?)<\/td>/gi);
-            if (tds && tds.length >= 4) {
-              const dateRaw = tds[0].replace(/<[^>]+>/g, '').trim();
-              const dividendStr = tds[2].replace(/<[^>]+>/g, '').replace(/,/g, '').trim();
-              const taxBaseStr = tds[3].replace(/<[^>]+>/g, '').replace(/,/g, '').trim();
-              const date = dateRaw.replace(/[\.\-]/g, '').substring(0, 6);
-              
-              const dividend = parseInt(dividendStr, 10);
-              const taxBase = parseInt(taxBaseStr, 10);
-              if (date && !isNaN(taxBase) && !isNaN(dividend)) {
-                result[date] = { dividend, taxBase };
-              }
-            }
-          });
-        }
-      } catch (err) {
-        throw new Error(`TIGER API Error: ${err.message}`);
-      }
-      console.log(`[${ticker}] Extracted data:`, result);
-
-    } else if (info.provider === 'SOL') {
-      console.log(`[${ticker}] Fetching SOL API...`);
-      if (info.id.includes('TODO')) return {};
-      const apiUrl = `https://www.soletf.com/api/etf/pds/dividend/${info.id}`;
-      try {
-        const response = await fetch(apiUrl);
-        const json = await response.json();
-        if (json && json.items) {
-          json.items.forEach(item => {
-            if (item.WORK_DT && item.WEEK_PRI !== undefined && item.DIVIDEND_PRI !== undefined) {
-              const date = item.WORK_DT.substring(0, 6);
-              const dividend = parseInt(item.DIVIDEND_PRI, 10);
-              const taxBase = parseInt(item.WEEK_PRI, 10);
-              if (!isNaN(taxBase) && !isNaN(dividend)) {
-                result[date] = { dividend, taxBase };
-              }
-            }
-          });
-        }
-      } catch (err) {
-        throw new Error(`SOL API Error: ${err.message}`);
-      }
-      console.log(`[${ticker}] Extracted data:`, result);
-
-    } else if (info.provider === 'ACE') {
-      console.log(`[${ticker}] Fetching ACE API...`);
-      const apiUrl = `https://papi.aceetf.co.kr/api/funds/${info.id}/dividend?page=1`;
-      try {
-        const response = await fetch(apiUrl);
-        const json = await response.json();
-        if (json && json.dividendList) {
-          json.dividendList.forEach(item => {
-            if (item.std_DT && item.tax_PRI !== undefined && item.dividend_PRI !== undefined) {
-              const date = item.std_DT.substring(0, 6);
-              const dividend = parseInt(item.dividend_PRI, 10);
-              const taxBase = parseInt(item.tax_PRI, 10);
-              if (!isNaN(taxBase) && !isNaN(dividend)) {
-                result[date] = { dividend, taxBase };
-              }
-            }
-          });
-        }
-      } catch (err) {
-        throw new Error(`ACE API Error: ${err.message}`);
-      }
-      console.log(`[${ticker}] Extracted data:`, result);
-    }
-    return result;
-  } catch (err) {
-    throw err;
-  }
+async function fetchMonths(ticker, info) {
+  if (info.id === 'TODO') return {};
+  const res = await fetch(`${SOURCE_URL}?ticker=${ticker}`, { signal: AbortSignal.timeout(30000) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.months) throw new Error(json.error || `HTTP ${res.status}`);
+  return json.months;
 }
 
 async function scrapeTaxBase() {
@@ -153,10 +24,7 @@ async function scrapeTaxBase() {
   let logMessage = `[${now}] Scrape started.\n`;
 
   try {
-    console.log("Starting ETF tax base scraper with Puppeteer...");
-    const browser = await puppeteer.launch({ headless: "new", args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-    const page = await browser.newPage();
-    
+    console.log("Starting ETF tax base scraper...");
     const finalData = {};
     let emptyTickers = [];
     let errorDetails = [];
@@ -164,7 +32,7 @@ async function scrapeTaxBase() {
     for (const [ticker, info] of Object.entries(etfMap)) {
       console.log(`Scraping ${info.provider} ETF: ${ticker}...`);
       try {
-        const data = await scrapeProvider(page, ticker, info);
+        const data = await fetchMonths(ticker, info);
         if (Object.keys(data).length > 0) {
           finalData[ticker] = data;
         } else {
@@ -175,8 +43,6 @@ async function scrapeTaxBase() {
       }
     }
     
-    await browser.close();
-
     const outputPath = path.join(publicDataDir, 'tax_base.json');
     let existingData = {};
     if (fs.existsSync(outputPath)) {

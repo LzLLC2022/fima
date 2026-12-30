@@ -578,7 +578,7 @@ npx tsc --noEmit -p .  # 타입 검사 (커밋 전 필수)
 | `holdings-report.yml` | `0 22 * * 1-5` | 화–토 07:00 | `/api/holdings-report` 텔레그램 보유 현황 |
 | `watchlist-alert.yml` | `0 * * * *` | 매시 | `/api/watchlist/alert` 변동·매수 희망가 알림 |
 | `performance-precompute.yml` | `30 21 * * *` | 매일 06:30 | `/api/performance/precompute` 일별 평가액 저장 |
-| `update-tax-base.yml` | `0 21 * * *` | 매일 06:00 | `scripts/scrape_tax_base.js` → `public/data/tax_base.json` 커밋 |
+| `update-tax-base.yml` | `0 21 * * *` | 매일 06:00 | `scripts/scrape_tax_base.js` → 운영의 `/api/tax-base/source`(서울)로 조회 → `public/data/tax_base.json` 커밋 |
 | `irp-daily-report.yml` | `5 7 * * 1-5` | 평일 16:05 | `pension/` Python IRP 리포트 |
 | `irp-weekly-report.yml` | `7 0 * * 6` | 토 09:07 | 〃 주간 |
 | `irp-monthly-report.yml` | `17 0 1 * *` | 매월 1일 09:17 | 〃 월간 |
