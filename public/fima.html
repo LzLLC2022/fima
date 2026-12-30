@@ -10416,6 +10416,7 @@
   // ================================================================
   var rbDetailTicker   = '';
   var rbDetailDivCycle = '';
+  var rbDetailData     = null; // 팝업에 표시 중인 /api/stock-info 응답
 
   // Region 그룹 접기/펼치기
   function toggleRegionGroup(hdrRow) {
@@ -10437,6 +10438,7 @@
     if (!popup) return;
 
     rbDetailTicker = ticker;
+    rbDetailData = null;
     rbDetailDivCycle = divCycle || '';
     title.textContent = '📊 ' + ticker + ' 상세';
     body.innerHTML = '<div style="text-align:center;color:#a0aec0;padding:24px;">데이터 로딩 중...</div>';
@@ -10477,7 +10479,7 @@
       if (d.error) { body.innerHTML = '<div style="color:#c53030;padding:16px;">오류: ' + d.error + '</div>'; return; }
       if (rbDetailTicker === ticker) {
         if (isBond) renderBondDetail(d);
-        else renderStockDetail(d, rbDetailDivCycle);
+        else { rbDetailData = d; renderStockDetail(d, rbDetailDivCycle); }
       }
     })
     .catch(function(e) { body.innerHTML = '<div style="color:#c53030;padding:16px;">요청 실패: ' + e.message + '</div>'; });
@@ -10492,7 +10494,47 @@
   }
   window.stkLink = stkLink;
 
+  // 과세표준액 '미수집' 달을 운용사 사이트에서 다시 가져와 팝업에 채운다
+  function rbRecollectTaxBase(btn) {
+    var ticker = rbDetailTicker, d = rbDetailData;
+    if (!ticker || !d) return;
+    function msg(text) {
+      var el = document.getElementById('rbTaxBaseMsg');
+      if (el) { el.textContent = text; el.style.display = text ? 'block' : 'none'; }
+    }
+    btn.disabled = true;
+    btn.textContent = '수집 중...';
+    msg('');
+    fetch('/api/tax-base/recollect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker: ticker })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      if (rbDetailData !== d) return; // 그 사이 팝업을 닫거나 다른 종목을 연 경우
+      if (!res.success) throw new Error(res.error || '재수집에 실패했습니다.');
+      var left = 0;
+      d.dividend.history.forEach(function(h) {
+        if (h.taxBase !== null && typeof h.taxBase !== 'undefined') return;
+        var m = res.months[h.exDate.slice(0, 7).replace('-', '')];
+        if (m) h.taxBase = m.taxBase; else left++;
+      });
+      renderStockDetail(d, rbDetailDivCycle);
+      if (left > 0) msg('운용사 사이트에 아직 올라오지 않은 ' + left + '건이 남았습니다.');
+      if (!res.saved) alert('과세표준액을 가져왔지만 저장하지 못했습니다. 팝업을 다시 열면 미수집으로 보일 수 있습니다.');
+    })
+    .catch(function(e) {
+      if (rbDetailData !== d) return;
+      btn.disabled = false;
+      btn.textContent = '다시 수집';
+      msg(e.message);
+    });
+  }
+  window.rbRecollectTaxBase = rbRecollectTaxBase;
+
   function closeStockDetail() {
+    rbDetailData = null;
     var p = document.getElementById('rbStockPopup');
     var b = document.getElementById('rbStockBackdrop');
     if (p) p.style.display = 'none';
@@ -10734,12 +10776,14 @@
     if (d.dividend && (d.dividend.fwdAmount > 0 || d.dividend.ttmAmount > 0 || d.dividend.history.length > 0)) {
       var dv = d.dividend;
 
-      var hasTaxBase = dv.history.some(function(h) { return typeof h.taxBase !== 'undefined' && h.taxBase !== null; });
-      var taxBaseTtm = 0;
-      if (hasTaxBase) {
-        taxBaseTtm = dv.history.reduce(function(sum, h) { return sum + (h.taxBase || 0); }, 0);
-      }
-      var taxBaseRatio = (dv.ttmAmount > 0 && taxBaseTtm > 0) ? ((taxBaseTtm / dv.ttmAmount) * 100).toFixed(1) : 0;
+      // 과세표준액: null·undefined는 미수집(0원과 다름). 합계와 비율은 수집된 달끼리만 계산
+      var tbKnown = dv.history.filter(function(h) { return typeof h.taxBase !== 'undefined' && h.taxBase !== null; });
+      var tbCollectable = !!dv.taxBaseCollectable;
+      var hasTaxBase = tbKnown.length > 0 || (tbCollectable && dv.history.length > 0);
+      var tbMissing = hasTaxBase ? dv.history.length - tbKnown.length : 0;
+      var taxBaseTtm = tbKnown.reduce(function(sum, h) { return sum + h.taxBase; }, 0);
+      var tbKnownDiv = tbKnown.reduce(function(sum, h) { return sum + h.amount; }, 0);
+      var taxBaseRatio = (tbKnownDiv > 0 && taxBaseTtm > 0) ? ((taxBaseTtm / tbKnownDiv) * 100).toFixed(1) : 0;
 
       var rowStyle = 'display:flex;justify-content:space-between;align-items:center;gap:6px;white-space:nowrap;';
       var divSummary =
@@ -10757,7 +10801,7 @@
                 '<span style="font-weight:700;color:#7c6ce0;">' + fmtA(dv.ttmAmount) + ' ' + cur + '/주</span>' +
                 '<span style="color:#718096;">' + dv.ttmYield.toFixed(2) + '%</span>' +
               '</div>' +
-              (hasTaxBase
+              (tbKnown.length > 0
                 ? '<div style="text-align:right;font-size:0.85em;color:#718096;margin-top:-2px;">' +
                     '(과세표준액 ' + fmtA(taxBaseTtm) + ' ' + cur + ' / ' + taxBaseRatio + '%)' +
                   '</div>'
@@ -10770,7 +10814,7 @@
         if (hasTaxBase) {
            taxBaseHtml = h.taxBase !== null && typeof h.taxBase !== 'undefined'
              ? '<td style="padding:4px 8px;text-align:right;font-weight:500;color:#2d2747;">' + fmtA(h.taxBase) + ' ' + cur + '</td>'
-             : '<td style="padding:4px 8px;text-align:right;color:#a0aec0;">-</td>';
+             : '<td style="padding:4px 8px;text-align:right;color:#b7791f;white-space:nowrap;">미수집</td>';
         }
         return '<tr style="border-bottom:1px solid #f9f7ff;">' +
           '<td style="padding:4px 8px;color:#4a5568;white-space:nowrap;">' + h.exDate + '</td>' +
@@ -10792,10 +10836,22 @@
           '</div>'
         : '';
 
+      var tbNotice = tbMissing > 0
+        ? '<div style="background:#fffaf0;border:1px solid #f6e0b5;border-radius:7px;padding:7px 10px;margin-bottom:10px;font-size:0.78em;color:#744210;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<span>과세표준액 ' + tbMissing + '건 미수집' + (tbKnown.length > 0 ? ' (합계에서 제외)' : '') + '</span>' +
+              (tbCollectable
+                ? '<button type="button" onclick="rbRecollectTaxBase(this)" style="flex-shrink:0;padding:3px 9px;border:1px solid #d69e2e;border-radius:5px;background:#fff;color:#975a16;font-size:1em;font-weight:600;cursor:pointer;">다시 수집</button>'
+                : '') +
+            '</div>' +
+            '<div id="rbTaxBaseMsg" role="status" style="margin-top:4px;display:none;"></div>' +
+          '</div>'
+        : '';
+
       rightCol =
         '<div>' +
           '<div style="font-weight:700;color:#2d2747;font-size:0.85em;margin-bottom:7px;">💰 배당 정보' + (divCycle ? ' <span style="font-weight:400;color:#718096;font-size:0.9em;">(' + divCycle + ')</span>' : '') + '</div>' +
-          divSummary + histTable +
+          divSummary + tbNotice + histTable +
         '</div>';
     }
 

@@ -2,32 +2,8 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 
-// 1. 대상 종목 맵핑
-// pension/portfolio_config.json 및 기존 맵핑 참조
-const etfMap = {
-  // KODEX
-  '494300': { provider: 'KODEX', id: '2ETFO6', name: 'KODEX 미국나스닥100데일리커버드콜OTM' },
-  '472170': { provider: 'KODEX', id: 'TODO', name: 'KODEX 200타겟위클리커버드콜' }, 
-  '480460': { provider: 'KODEX', id: 'TODO', name: 'KODEX 미국S&P500타겟위클리커버드콜(합성 H)' },
-  '475230': { provider: 'KODEX', id: 'TODO', name: 'KODEX 미국배당+10%프리미엄다우존스' },
-  '379800': { provider: 'KODEX', id: '2ETFE4', name: 'KODEX 미국S&P500TR' },
-  '379810': { provider: 'KODEX', id: '2ETFE3', name: 'KODEX 미국나스닥100TR' },
-  '498410': { provider: 'KODEX', id: '2ETFP1', name: 'KODEX 금융고배당TOP10타겟위클리커버드콜' },
-  '459580': { provider: 'KODEX', id: 'TODO', name: 'KODEX CD금리액티브(합성)' },
-  '498400': { provider: 'KODEX', id: '2ETFP4', name: 'KODEX 200타겟위클리커버드콜' },
-  '475080': { provider: 'KODEX', id: '2ETFM1', name: 'KODEX 테슬라커버드콜채권혼합액티브' },
-  // PLUS
-  '0018C0': { provider: 'PLUS', id: '006382', name: 'PLUS 고배당주위클리고정커버드콜' },
-  // TIGER
-  '139260': { provider: 'TIGER', isin: 'KR7139260000', name: 'TIGER 배당프리미엄' }, // 임시 ISIN (확인 필요)
-  '476550': { provider: 'TIGER', isin: 'KR7476550009', name: 'TIGER 미국30년국채커버드콜액티브(H)' },
-  '466940': { provider: 'TIGER', isin: 'KR7466940004', name: 'TIGER 은행고배당플러스TOP10' },
-  // SOL
-  '0040Y0': { provider: 'SOL', id: '211088', name: 'SOL 팔란티어커버드콜OTM채권혼합' },
-  '0040X0': { provider: 'SOL', id: '211089', name: 'SOL 팔란티어미국채커버드콜혼합' },
-  // ACE
-  '402970': { provider: 'ACE', id: 'K55101DN4471', name: 'ACE 미국배당다우존스' }
-};
+// 1. 대상 종목 맵핑 — 앱의 재수집 기능(lib/taxBaseCollect.ts)과 함께 쓴다
+const etfMap = require('../lib/tax_base_sources.json');
 
 async function scrapeProvider(page, ticker, info) {
   try {

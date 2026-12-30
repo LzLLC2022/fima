@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStockInfo } from '@/lib/stock';
 import { getTaxBaseInfo } from '@/lib/etf_dividend';
+import { canCollectTaxBase } from '@/lib/taxBaseCollect';
 
 function isKoreanCode(code: string): boolean {
   const c = code.toString().trim().toUpperCase().split('.')[0];
@@ -389,7 +390,7 @@ export async function POST(req: NextRequest) {
       w52,
       rsi:       calcRsi(closes),
       rsi52:     calcRsiSeries(timestamps, closes, w52Start),
-      dividend:  { fwdAmount, fwdYield, ttmAmount, ttmYield, history },
+      dividend:  { fwdAmount, fwdYield, ttmAmount, ttmYield, history, taxBaseCollectable: isKoreanCode(clean) && canCollectTaxBase(clean) },
     });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });

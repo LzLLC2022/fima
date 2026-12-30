@@ -165,7 +165,10 @@ fima/
 | `dividendCalendar.ts` | 72 | `projectDividends(events, today, opts)` — 다음 배당락·지급일·금액 추정(순수 함수) |
 | `pensionSettings.ts` | 109 | Master 끝 열 연금·배당 목표 `readPensionSettings`/`writePensionSettings`(보낸 칸만 저장) |
 | `targets.ts` | 108 | Targets 시트 `readTargets`, `parseTargetsInput`(목표 0–100, 밴드 0.5–50, 합계 ≤ 100), `writeTargets`, `DEFAULT_BAND_PCT = 5` |
-| `etf_dividend.ts` | 90 | 일부 국내 ETF 운용사 ID 매핑(배당 조회용) |
+| `etf_dividend.ts` | 29 | `getTaxBaseInfo(ticker, exDate)` — 월별 과세표준액. `tax_base.json` → `_TaxBase` 탭 순, 없으면 `null`(0원과 다름) |
+| `tax_base_sources.json` | 19 | 과세표준액 수집 대상 종목과 운용사 상품 ID(`scrape_tax_base.js`와 공용) |
+| `taxBaseCollect.ts` | 92 | `collectTaxBase(ticker)` 운용사 직접 수집, `canCollectTaxBase` |
+| `taxBaseStore.ts` | 78 | 공용 시트 `_TaxBase` 탭 `readTaxBaseStore`(1분 캐시)/`saveTaxBase` |
 | `bookkeeping.ts` | 1105 | ⚠️ deprecated — bookkeeping 저장소로 이전됨 |
 
 > `stock.ts`와 `quotes.ts`가 겹쳐 보이지만, `stock.ts`는 기존 화면·리포트가 쓰는 무거운 함수(네이버·기준일 종가·환율 포함), `quotes.ts`는 2단계 이후 새 기능이 쓰는 가벼운 야후 호출입니다. 새 기능은 `quotes.ts`를 쓰세요.
@@ -185,6 +188,7 @@ fima/
 | `GET/POST /api/pension-settings` | Master의 `NpsStartYear`·`NpsStartMonth`·`NpsMonthlyAmt`·`NpsInflationPct`·`PensionTargetMonthly`·`PensionDivGrowthPct`·`PensionAnnualContrib`·`PensionWithdrawYear`·`PensionInflationPct`·`DivTargetMonthly` |
 | `POST /api/rebalancing` | 각 종목에 `assetClass` 추가 (CASH → 현금). `quoteTickers[]`(최대 30개)를 주면 Rebalancing 시트를 읽지 않고 그 티커들의 시세·배당·52주만 `source: 'quote'`로 반환 |
 | `POST /api/stock-info` | 종목 상세 팝업·관심종목용. `rsi`(최신 RSI 14일, 데이터 부족이면 `null`), `rsi52`(최근 52주 일별 RSI 배열) 추가 |
+| `POST /api/tax-base/recollect` | `{ticker}` → 운용사에서 과세표준액을 다시 수집해 `_TaxBase`에 저장하고 `months`, `saved` 반환. 종목 상세 팝업의 '다시 수집' 버튼이 호출. 서울 리전(`icn1`) 지정 |
 | `GET/POST /api/rebalancing/targets` | 자산군 목표·밴드, `action:'save'` |
 | `POST /api/watchlist` | 각 종목에 `buyPrice`, `memo`, `ttmDiv`(최근 12개월 주당 배당), `divYield`(%) |
 | `POST /api/watchlist/save` | `updateItems`로 매수 희망가·메모 저장 |
@@ -228,6 +232,7 @@ fima/
 | `LabAssets` | 부동산·부채 등 자산 현황 | 앱(첫 저장) |
 | `_PerfDaily` | 일별 평가액·순입금·배당(G열 Div) 캐시 | 앱(precompute) |
 | `_AlertState` | 텔레그램 알림 중복 억제 | 앱 |
+| `_TaxBase` | 재수집한 ETF 과세표준액 `Ticker·Month·Dividend·TaxBase·UpdatedAt`. **공용 시트(`GOOGLE_SHEET_ID`)에만** 둠 | 앱(첫 재수집) |
 
 > 사용자 데이터 시트(Ledger 등)를 코드에서 직접 고칠 때는 반드시 사용자 확인 후. 설정 저장 API가 쓰는 것은 괜찮습니다.
 
