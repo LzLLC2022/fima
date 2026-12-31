@@ -248,6 +248,22 @@
       "202608": {
         "dividend": 100,
         "taxBase": 100
+      },
+      "202609": {
+        "dividend": 104,
+        "taxBase": 104
+      },
+      "202610": {
+        "dividend": 104,
+        "taxBase": 13
+      },
+      "202611": {
+        "dividend": 104,
+        "taxBase": 104
+      },
+      "202612": {
+        "dividend": 104,
+        "taxBase": 8
       }
     }
   },
@@ -517,6 +533,22 @@
       },
       "202608": {
         "dividend": 69,
+        "taxBase": 0
+      },
+      "202609": {
+        "dividend": 66,
+        "taxBase": 0
+      },
+      "202610": {
+        "dividend": 67,
+        "taxBase": 0
+      },
+      "202611": {
+        "dividend": 66,
+        "taxBase": 0
+      },
+      "202612": {
+        "dividend": 64,
         "taxBase": 0
       }
     }
@@ -914,6 +946,14 @@
       "202610": {
         "dividend": 127,
         "taxBase": 0
+      },
+      "202611": {
+        "dividend": 116,
+        "taxBase": 12
+      },
+      "202612": {
+        "dividend": 117,
+        "taxBase": 3
       }
     }
   },
@@ -994,6 +1034,10 @@
       },
       "202611": {
         "dividend": 149,
+        "taxBase": 0
+      },
+      "202612": {
+        "dividend": 153,
         "taxBase": 0
       }
     }
@@ -1076,6 +1120,10 @@
       "202611": {
         "dividend": 130,
         "taxBase": 0
+      },
+      "202612": {
+        "dividend": 133,
+        "taxBase": 133
       }
     }
   }
